@@ -1,0 +1,43 @@
+{% extends "dashboard/base.html" %}
+{% block content %}
+<div class="pagehead">
+  <div>
+    <div class="eyebrow">Procurement / Record invoice</div>
+    <h1>PO-{{ po.pk }}</h1>
+    <div class="subtitle">{{ po.supplier }} · <span class="status {{ po.status }}">{{ po.get_status_display }}</span></div>
+  </div>
+  <div class="head-actions"><a class="btn" href="{% url 'po_detail' po.pk %}">Cancel</a></div>
+</div>
+
+<div class="panel">
+  <div class="panelhead"><b>Copy the supplier's invoice</b><span class="muted">Pre-filled with what was received and not yet billed, at the PO price. Change it to match the invoice exactly.</span></div>
+  <form method="post">{% csrf_token %}
+    <div class="panelbody" style="padding-top:18px">
+      <div class="formgrid">
+        <div class="field"><label>Invoice number</label><input name="invoice_number" maxlength="60" value="{{ invoice_number }}" required></div>
+        <div class="field"><label>Invoice date</label><input type="date" name="invoice_date" value="{{ invoice_date }}" required></div>
+      </div>
+    </div>
+    <div class="tablewrap">
+      <table class="table">
+        <thead><tr><th>Item</th><th class="num">Ordered @ PO price</th><th class="num">Received</th><th class="num">Already billed</th><th>Billed quantity</th><th>Billed unit price (SAR)</th></tr></thead>
+        <tbody>
+        {% for row in rows %}
+          <tr>
+            <td>{{ row.line.item.item_name }} <span class="mono muted">{{ row.line.item.sku }}</span></td>
+            <td class="num mono">{{ row.line.quantity_ordered }} @ {{ row.line.unit_price }}</td>
+            <td class="num mono">{{ row.received }}</td>
+            <td class="num mono">{{ row.billed }}</td>
+            <td><input class="qty-input" type="number" min="0" name="qty_{{ row.line.pk }}" value="{{ row.entered.qty }}" placeholder="0"></td>
+            <td><input class="qty-input" type="number" min="0" step="0.01" name="price_{{ row.line.pk }}" value="{{ row.entered.price }}"></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="panelbody" style="padding-top:18px">
+      <div class="actions"><button class="btn primary">Record and match</button><a class="btn" href="{% url 'po_detail' po.pk %}">Cancel</a></div>
+    </div>
+  </form>
+</div>
+{% endblock %}

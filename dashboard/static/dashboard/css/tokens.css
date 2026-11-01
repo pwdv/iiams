@@ -1,0 +1,61 @@
+
+:root{
+  /* Surfaces */
+  --bg:#F7F8FA;
+  --panel:#FFFFFF;
+  --panel-2:#F9FAFB;
+  --line:#E6E8EC;
+  --line-strong:#D0D5DD;
+
+  /* Text */
+  --ink:#101828;
+  --ink-2:#344054;
+  --muted:#667085;
+  --faint:#98A2B3;
+
+  /* Accent (single) */
+  --accent:#059669;
+  --accent-dark:#047857;
+  --accent-pale:#ECFDF3;
+
+  /* Status only */
+  --success:#12B76A;
+  --warn:#F79009;
+  --warn-pale:#FFFAEB;
+  --danger:#F04438;
+  --danger-pale:#FEF3F2;
+  --info:#2E90FA;
+  --info-pale:#EFF8FF;
+
+  /* Status text: the same palette one step darker, so small text on a pale
+     surface still reaches 4.5:1. */
+  --success-ink:#027A48;
+  --warn-ink:#B54708;
+  --danger-ink:#B42318;
+  --info-ink:#175CD3;
+
+  /* Shape */
+  --radius:12px;
+  --radius-sm:8px;
+  --radius-pill:999px;
+  --shadow:0 1px 2px rgba(16,24,40,.05);
+  --shadow-md:0 4px 12px rgba(16,24,40,.08);
+
+  /* Track behind a progress bar */
+  --track:#F2F4F7;
+
+  /* Border of an interactive control (input, select, button). Darker than
+     --line-strong so the control boundary reaches the 3:1 UI contrast. */
+  --control-border:#8A8F98;
+
+  /* Aliases for legacy stylesheets */
+  --paper:var(--bg);
+  --panel-old:var(--panel);
+  --nav:var(--panel);
+  --coral:var(--danger);
+  --orange:var(--warn);
+  --red:var(--danger);
+  --teal:var(--accent);
+  --teal-dark:var(--accent-dark);
+  --teal-pale:var(--accent-pale);
+}

@@ -1,5 +1,6 @@
 from rest_framework.routers import DefaultRouter
-from .views import CategoryViewSet, LocationViewSet, AssetViewSet
+
+from .views import AssetViewSet, CategoryViewSet, LocationViewSet
 
 router = DefaultRouter()
 router.register('categories', CategoryViewSet)

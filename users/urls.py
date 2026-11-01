@@ -1,5 +1,6 @@
 from rest_framework.routers import DefaultRouter
-from .views import UserViewSet, DepartmentViewSet, AuditLogViewSet
+
+from .views import AuditLogViewSet, DepartmentViewSet, UserViewSet
 
 router = DefaultRouter()
 router.register('accounts', UserViewSet)

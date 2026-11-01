@@ -1,11 +1,208 @@
-{% extends "dashboard/base.html" %}{% block content %}
-<div class="pagehead"><div><div class="eyebrow">Operations overview</div><h1>Good to see you, {{ user.first_name|default:user.username }}</h1></div></div>
-<div class="kpis">
-<a class="kpi kpi-link" href="{% url 'assets' %}"><div class="n">{{ total_assets }}</div><div class="l">Total assets</div><div class="delta">{{ active_assets }} active</div></a>
-<a class="kpi kpi-link" href="{% url 'inventory' %}"><div class="n">{{ inventory_units }}</div><div class="l">Inventory units</div><div class="delta">{{ low_stock }} items at reorder level</div></a>
-<a class="kpi kpi-link" href="{% url 'maintenance' %}"><div class="n">{{ open_work_orders }}</div><div class="l">Open work orders</div><div class="delta">{{ maintenance_assets }} assets in maintenance</div></a>
-<a class="kpi kpi-link" href="{% url 'procurement' %}"><div class="n">{{ pending_pos }}</div><div class="l">Pending purchase orders</div><div class="delta">SAR {{ asset_value|floatformat:0 }} asset value</div></a>
+{% extends "dashboard/base.html" %}
+{% block content %}
+<div class="pagehead">
+  <div>
+    <div class="eyebrow">Operations overview</div>
+    <h1>Good to see you, {{ user.first_name|default:user.username }}</h1>
+    <span class="subtitle">A live view of assets, inventory, maintenance and procurement.</span>
+  </div>
+  <div class="head-actions">
+    <span class="subtitle">{% now "l, d M Y" %}</span>
+    {% if user.role == 'ADMIN' or user.is_superuser %}
+    <a class="btn primary" href="{% url 'simulation' %}">
+      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+      Live Operations
+    </a>
+    {% endif %}
+  </div>
 </div>
-<div class="grid2"><div class="panel"><div class="panelhead"><b>Recent assets</b><a href="{% url 'assets' %}">View all →</a></div><div class="tablewrap"><table class="table"><thead><tr><th>Asset</th><th>Serial</th><th>Location</th><th>Status</th></tr></thead><tbody>{% for a in recent_assets %}<tr><td><a class="row-link" href="{% url 'asset_edit' a.pk %}"><b>{{ a.name }}</b><br><small>{{ a.category }}</small></a></td><td class="mono">{{ a.serial_number }}</td><td>{{ a.location|default:"Unassigned" }}</td><td><span class="status {{ a.status }}">{{ a.get_status_display }}</span></td></tr>{% empty %}<tr><td colspan="4">No assets yet.</td></tr>{% endfor %}</tbody></table></div></div>
-<div class="panel"><div class="panelhead"><b>Attention</b><a href="{% url 'inventory' %}">{{ low_stock }} low stock →</a></div><div class="panelbody">{% for item in alerts %}<a class="alertrow alert-link" href="{% url 'inventory' %}"><b>{% if item.item_name %}Low stock · {{ item.item_name }}{% else %}Maintenance · {{ item.asset.name }}{% endif %}</b><small>{% if item.item_name %}{{ item.quantity_on_hand }} units remaining{% else %}Open work order{% endif %}</small></a>{% empty %}<div>No active alerts.</div>{% endfor %}</div></div></div>
+
+<div class="kpis">
+  {% if can_view_assets %}<div class="kpi">
+    <div class="kpi-icon">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8v8a2 2 0 0 1-1 1.73l-7 4a2 2 0 0 1-2 0l-7-4A2 2 0 0 1 3 16V8a2 2 0 0 1 1-1.73l7-4a2 2 0 0 1 2 0l7 4A2 2 0 0 1 21 8z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+    </div>
+    <div>
+      <span class="n">{{ total_assets }}</span>
+      <div class="l">Registered assets</div>
+      <div class="delta">{{ active_assets }} active</div>
+    </div>
+  </div>{% endif %}
+  {% if can_view_inventory %}<div class="kpi">
+    <div class="kpi-icon">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>
+    </div>
+    <div>
+      <span class="n">{{ inventory_units }}</span>
+      <div class="l">Units in stock</div>
+      <div class="delta{% if low_count %} warn{% endif %}">{{ low_count }} at or below reorder level</div>
+    </div>
+  </div>{% endif %}
+  {% if can_view_maintenance %}<div class="kpi">
+    <div class="kpi-icon">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+    </div>
+    <div>
+      <span class="n">{{ open_work_orders }}</span>
+      <div class="l">Open work orders</div>
+      <div class="delta">{{ maintenance_assets }} assets under maintenance</div>
+    </div>
+  </div>{% endif %}
+  {% if can_view_procurement %}<div class="kpi">
+    <div class="kpi-icon">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="20" r="1"/><circle cx="19" cy="20" r="1"/><path d="M3 3h2l2.4 11.4a2 2 0 0 0 2 1.6h8.8a2 2 0 0 0 2-1.6L21.5 7H6"/></svg>
+    </div>
+    <div>
+      <span class="n">{{ pending_pos }}</span>
+      <div class="l">Open purchase orders</div>
+      {% if can_view_value %}<div class="delta">Asset value SAR {{ asset_value|floatformat:0 }}</div>{% endif %}
+    </div>
+  </div>{% endif %}
+</div>
+
+{% if can_view_inventory or can_view_maintenance or can_view_procurement %}<div class="split">
+  <section class="panel">
+    <div class="panelhead">
+      <div><b>Needs attention</b><small>Stock, work orders and invoices that need a decision</small></div>
+      <span class="count-chip{% if attention_count %} alert{% endif %}">{{ attention_count }}</span>
+    </div>
+    <div class="attention">
+      {% for row in attention %}
+      <a class="attention-row" href="{{ row.url }}">
+        <span class="kind {{ row.tone }}">{{ row.kind }}</span>
+        <div class="attention-copy">
+          <b>{{ row.title }}</b>
+          <small>{{ row.meta }}</small>
+        </div>
+        <span class="attention-arrow">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+        </span>
+      </a>
+      {% empty %}
+      <div class="empty-state">Nothing needs attention right now.</div>
+      {% endfor %}
+    </div>
+  </section>
+
+  {% if can_view_inventory %}<section class="panel">
+    <div class="panelhead">
+      <div><b>Stock health by category</b><small>Share of SKUs above their reorder level</small></div>
+    </div>
+    <div class="health">
+      {% for category in categories %}
+      <div class="health-row">
+        <span class="health-label">{{ category.name }}</span>
+        <span class="health-count"><b>{{ category.healthy }}</b>/{{ category.total }} healthy · {{ category.pct }}%</span>
+        <div class="bar{% if category.pct < 50 %} danger{% elif category.pct < 80 %} warn{% endif %}" role="progressbar" aria-valuenow="{{ category.pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="{{ category.name }} stock health"><span style="width: {{ category.pct }}%"></span></div>
+      </div>
+      {% empty %}
+      <div class="empty-state">No inventory categories yet.</div>
+      {% endfor %}
+    </div>
+  </section>{% endif %}
+</div>{% endif %}
+
+{% if can_view_inventory %}
+<section class="panel">
+  <div class="panelhead">
+    <div><b>Inventory</b><small>Low stock first, then everything else</small></div>
+    <a href="{% url 'inventory' %}">View all inventory →</a>
+  </div>
+  <div class="panelbody">
+    <div class="tabbar">
+      <div class="tabs">
+        <a class="tab{% if not map_status %} on{% endif %}" href="{% if map_search %}?q={{ map_search|urlencode }}&amp;{% endif %}">All <b>{{ map_all_count }}</b></a>
+        <a class="tab{% if map_status == 'IN_STOCK' %} on{% endif %}" href="?status=IN_STOCK{% if map_search %}&amp;q={{ map_search|urlencode }}{% endif %}">In stock <b>{{ map_stock_count }}</b></a>
+        <a class="tab{% if map_status == 'LOW' %} on{% endif %}" href="?status=LOW{% if map_search %}&amp;q={{ map_search|urlencode }}{% endif %}">Reorder <b>{{ map_low_count }}</b></a>
+      </div>
+      <form class="mini-search" method="get">
+        {% if map_status %}<input type="hidden" name="status" value="{{ map_status }}">{% endif %}
+        <input type="text" name="q" value="{{ map_search }}" placeholder="Search items, SKU, supplier…">
+        <button class="btn" type="submit">Search</button>
+      </form>
+    </div>
+    <div class="tablewrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Item</th><th>SKU</th><th>Category</th>
+            <th class="num">Qty</th><th class="num">Reorder</th><th>Supplier</th><th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in inventory_rows %}
+          <tr class="data-row">
+            <td><a class="row-link" href="{% url 'inventory_detail' item.pk %}">{{ item.item_name }}</a></td>
+            <td class="mono">{{ item.sku }}</td>
+            <td>{{ item.category }}</td>
+            <td class="num mono">{{ item.quantity_on_hand }}</td>
+            <td class="num mono">{{ item.reorder_level }}</td>
+            <td>{{ item.supplier|default:"—" }}</td>
+            <td>
+              {% if item.needs_reorder %}<span class="pill warn"><i></i>Reorder</span>
+              {% else %}<span class="pill ok"><i></i>In stock</span>{% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="7">No items match this filter.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if can_view_assets or can_view_audit %}
+<div class="grid2" style="margin-top:16px">
+  {% if can_view_assets %}
+  <section class="panel">
+    <div class="panelhead">
+      <div><b>Recent assets</b><small>Latest registered equipment and infrastructure</small></div>
+      <a href="{% url 'assets' %}">View all →</a>
+    </div>
+    <div class="tablewrap">
+      <table class="table">
+        <thead><tr><th>Asset</th><th>Serial</th><th>Location</th><th>Status</th></tr></thead>
+        <tbody>
+        {% for a in recent_assets %}
+          <tr class="data-row">
+            <td><a class="row-link" href="{% url 'asset_detail' a.pk %}"><b>{{ a.name }}</b></a><small class="cell-sub">{{ a.category }}</small></td>
+            <td class="mono">{{ a.serial_number }}</td>
+            <td>{{ a.location|default:"Unassigned" }}</td>
+            <td><span class="status {{ a.status }}">{{ a.get_status_display }}</span></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4">No assets yet.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if can_view_audit %}
+  <section class="panel">
+    <div class="panelhead">
+      <div><b>Recent activity</b><small>The last changes recorded in the audit log</small></div>
+      {% if user.role == 'ADMIN' or user.role == 'MANAGER' or user.role == 'AUDITOR' or user.is_superuser %}<a href="{% url 'audit' %}">Audit log →</a>{% endif %}
+    </div>
+    <div class="activity">
+      {% for log in recent_activity %}
+      <div class="activity-row">
+        <div class="activity-avatar">{% if log.user %}{{ log.user.first_name|default:log.user.username|slice:":1"|upper }}{% else %}–{% endif %}</div>
+        <div class="activity-copy">
+          <b>{{ log.get_action_display }} {{ log.table_affected }}</b>
+          <small>{% if log.user %}{{ log.user.get_full_name|default:log.user.username }}{% else %}System{% endif %}</small>
+        </div>
+        <span class="activity-time">{{ log.timestamp|date:"M d, H:i" }}</span>
+      </div>
+      {% empty %}
+      <div class="empty-state">No activity recorded yet.</div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endif %}
 {% endblock %}

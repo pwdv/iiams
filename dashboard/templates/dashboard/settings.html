@@ -1,1 +1,50 @@
-{% extends "dashboard/base.html" %}{% block content %}<div class="pagehead"><div><div class="eyebrow">Account</div><h1>Settings</h1></div></div><div class="grid2"><div class="panel"><div class="panelhead"><b>Profile</b></div><div class="panelbody"><div class="alertrow"><b>Name</b><small>{{ user.get_full_name|default:user.username }}</small></div><div class="alertrow"><b>Username</b><small>{{ user.username }}</small></div><div class="alertrow"><b>Role</b><small>{{ user.get_role_display }}</small></div><div class="alertrow"><b>Department</b><small>{{ user.department|default:"Not assigned" }}</small></div></div></div><div class="panel"><div class="panelhead"><b>Application</b></div><div class="panelbody"><div class="alertrow"><b>Language</b><small>English</small></div><div class="alertrow"><b>Time zone</b><small>Asia/Riyadh</small></div><div class="alertrow"><b>Environment</b><small>Demo / Simulation</small></div></div></div></div>{% endblock %}
+{% extends "dashboard/base.html" %}
+{% block content %}
+<div class="pagehead settings-pagehead">
+  <div>
+    <div class="eyebrow">Account</div>
+    <h1>Settings</h1>
+    <div class="subtitle">Manage your account details and security.</div>
+  </div>
+</div>
+
+<div class="settings-layout">
+  <section class="panel settings-profile">
+    <div class="settings-profile-head">
+      <div class="settings-avatar">{{ user.first_name|default:user.username|slice:":1"|upper }}</div>
+      <div class="settings-identity">
+        <h2>{{ user.get_full_name|default:user.username }}</h2>
+        <span class="settings-role">{{ user.get_role_display }}</span>
+      </div>
+    </div>
+    <div class="settings-details">
+      <div class="settings-detail"><div class="settings-label">Username</div><div class="settings-value mono">{{ user.username }}</div></div>
+      <div class="settings-detail"><div class="settings-label">Email</div><div class="settings-value">{{ user.email|default:"Not provided" }}</div></div>
+      <div class="settings-detail"><div class="settings-label">Department</div><div class="settings-value">{{ user.department|default:"Not assigned" }}</div></div>
+      <div class="settings-detail"><div class="settings-label">Account status</div><div class="settings-value"><span class="status ACTIVE">Active</span></div></div>
+    </div>
+  </section>
+
+  <section class="panel settings-security">
+    <div class="panelhead">
+      <div><b>Security</b><small>Keep your account protected with a private password.</small></div>
+    </div>
+    <div class="settings-security-body">
+      <div class="settings-security-icon" aria-hidden="true">✓</div>
+      <div class="settings-security-copy">
+        <div>Password</div>
+        <div>Change your password using your current password.</div>
+      </div>
+      <a class="btn primary" href="{% url 'password_change' %}">Change password</a>
+    </div>
+    <div class="settings-hint">Use a password that you do not use for other accounts.</div>
+  </section>
+
+  <section class="panel settings-app-info">
+    <div class="panelhead"><div><b>Application</b><small>Current workspace information</small></div></div>
+    <div class="settings-app-row"><div class="settings-label">Language</div><div class="settings-value">English</div></div>
+    <div class="settings-app-row"><div class="settings-label">Time zone</div><div class="settings-value">Asia/Riyadh</div></div>
+    <div class="settings-app-row"><div class="settings-label">Workspace</div><div class="settings-value">Demo / Simulation</div></div>
+  </section>
+</div>
+{% endblock %}

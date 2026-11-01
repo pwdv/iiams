@@ -1,4 +1,7 @@
+"""Stock item model."""
+
 from django.db import models
+
 from assets.models import Category
 from procurement.models import Supplier
 
@@ -10,7 +13,11 @@ class Inventory(models.Model):
     category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name='inventory_items')
     sku = models.CharField(max_length=50, unique=True)
     supplier = models.ForeignKey(
-        Supplier, null=True, blank=True, on_delete=models.SET_NULL, related_name='inventory_items'
+        Supplier,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='inventory_items',
     )
     quantity_on_hand = models.PositiveIntegerField(default=0)
     reorder_level = models.PositiveIntegerField(default=10)

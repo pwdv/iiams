@@ -1,5 +1,8 @@
+"""API routes for suppliers and purchase orders."""
+
 from rest_framework.routers import DefaultRouter
-from .views import SupplierViewSet, PurchaseOrderViewSet
+
+from .views import PurchaseOrderViewSet, SupplierViewSet
 
 router = DefaultRouter()
 router.register('suppliers', SupplierViewSet)

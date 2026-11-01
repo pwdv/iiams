@@ -1,0 +1,30 @@
+{% extends "dashboard/base.html" %}
+{% block content %}
+<div class="pagehead">
+  <div><div class="eyebrow">Account</div><h1>Notifications</h1></div>
+  <form method="post" action="{% url 'notifications_mark_all_read' %}">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{% url 'notifications' %}">
+    <button class="btn">Mark all as read</button>
+  </form>
+</div>
+<div class="panel">
+  <div class="tablewrap">
+    <table class="table">
+      <thead><tr><th>Time</th><th>Level</th><th>Message</th><th></th></tr></thead>
+      <tbody>
+      {% for n in notifications %}
+        <tr class="{% if not n.is_read %}data-row{% endif %}" style="{% if not n.is_read %}font-weight:650{% endif %}">
+          <td>{{ n.created_at|date:"Y-m-d H:i" }}</td>
+          <td><span class="status {% if n.level == 'CRITICAL' %}RETIRED{% elif n.level == 'WARNING' %}MAINTENANCE{% else %}ACTIVE{% endif %}">{{ n.get_level_display }}</span></td>
+          <td>{% if n.link %}<a class="row-link" href="{% url 'notification_open' n.pk %}">{{ n.message }}</a>{% else %}{{ n.message }}{% endif %}</td>
+          <td>{% if not n.is_read %}<span class="stock-low">Unread</span>{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4">No notifications yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

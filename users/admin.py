@@ -1,10 +1,13 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from .models import User, Department, AuditLog
+
+from .models import AuditLog, Department, User
 
 
 @admin.register(User)
 class IIAMSUserAdmin(UserAdmin):
+    """User admin with role and department fields."""
+
     list_display = ('username', 'email', 'role', 'department', 'is_active', 'is_staff')
     list_filter = ('role', 'department', 'is_active')
     fieldsets = UserAdmin.fieldsets + (
@@ -20,6 +23,8 @@ class DepartmentAdmin(admin.ModelAdmin):
 
 @admin.register(AuditLog)
 class AuditLogAdmin(admin.ModelAdmin):
+    """Read-only audit trail; entries cannot be added or edited."""
+
     list_display = ('timestamp', 'user', 'action', 'table_affected', 'record_id')
     list_filter = ('action', 'table_affected')
     readonly_fields = [f.name for f in AuditLog._meta.fields]

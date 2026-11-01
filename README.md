@@ -1,63 +1,251 @@
 # IIAMS — Intelligent Inventory and Asset Management System
 
-IIAMS is a Django-based internal operations platform for asset management, inventory, maintenance, procurement, RBAC, audit logging, and an autonomous IoT/business simulation.
+IIAMS is a Django web application for managing organizational assets,
+inventory, maintenance work orders, suppliers, purchase orders, and supplier
+invoices. It includes role-based access, audit logging, reports, and optional
+business and IoT simulations.
 
-## Stack
+The application uses Django templates for its web interface and Django REST
+Framework for its API. PostgreSQL is the default database; SQLite is available
+for local development and tests.
 
-- Python 3.12+ recommended
-- Django 5.2
-- Django REST Framework
-- HTML5 / CSS / JavaScript
-- SQLite for development
-- PostgreSQL recommended for production
+## Features
 
-## Demo accounts
+- Register assets, track their locations and assignments, and keep an asset
+  event history.
+- Manage inventory items, record receipts and issues, and monitor reorder
+  levels.
+- Create maintenance work orders and record the inventory parts consumed by
+  each job.
+- Manage suppliers and purchase orders, receive goods, and compare supplier
+  invoices against what was ordered and received.
+- Record user actions in an audit log and control access by role.
+- Export reports and use global search across modules available to the
+  signed-in user's role.
+- Optionally run a business activity simulator and an MQTT-based sensor
+  pipeline.
 
-- `admin` — System Admin
-- `manager` — Manager
-- `warehouse` — Warehouse Staff
-- `procurement` — Procurement
-- `technician` — Technician
-- `auditor` — Auditor
+## Technology
 
-## Live simulation
+- Python 3.12 (the version used by the supplied Docker image)
+- Django 5.x and Django REST Framework
+- PostgreSQL 16 in Docker Compose; SQLite is also supported
+- Mosquitto and Paho MQTT for the optional IoT pipeline
+- Gunicorn and WhiteNoise for the container's non-debug web server and static
+  files
+- OpenPyXL and ReportLab for spreadsheet and PDF exports
 
-The simulation is intentionally autonomous. The background command:
+## Project documentation
 
+- [Project structure](PROJECT_STRUCTURE.md) explains the apps, data flow, and
+  where to change features.
+- [Testing guide](TESTING.md) describes the automated tests and how to run
+  them.
 
-runs continuously and generates sensor readings and business activity. The Simulation page polls the live feed every second and updates the UI without a page refresh.
+## Run locally
 
-The engine can simulate:
+### 1. Install dependencies
 
-- Sensor telemetry
-- Predictive maintenance alerts
-- Automatic maintenance work orders
-- Inventory issues and receipts
-- Asset assignments to employees
-- Purchase orders
-- Maintenance progress and completion
-- Audit events
+Use Python 3.12 and create a virtual environment:
 
-For a real 24/7 deployment, run `simulate_live` as a systemd service or a dedicated worker process rather than inside the web server.
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
 
-## Project direction
+On Windows PowerShell, create and activate the environment with:
 
-Recommended next production upgrades:
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+```
 
-1. PostgreSQL
-2. Fine-grained permission objects
-3. WebSocket/SSE transport for true push updates
-4. ML predictive maintenance model
-5. MQTT IoT ingestion
-6. PDF/Excel reporting
-7. Security monitoring and login anomaly detection
-8. Docker + Nginx + Gunicorn deployment
+### 2. Create local settings
 
+```bash
+cp .env.example .env
+```
 
-## Live Operations Simulation
+For a quick setup without PostgreSQL, edit `.env` and set:
 
-The live engine is designed as an autonomous warehouse/company simulation. It does not repeatedly mutate the same demo item just to make the screen move. The database contains a larger catalog of inventory SKUs, and the engine generates real inbound receiving and outbound issuing transactions.
+```dotenv
+DB_ENGINE=sqlite
+DEBUG=True
+ALLOWED_HOSTS=127.0.0.1,localhost
+```
 
+The example file is for local development. Do not use its placeholder secret
+or database password for a public deployment.
 
+### 3. Initialize and run the web application
 
-Each engine cycle represents an accelerated business minute and creates 1-3 stock movements on average. The browser polls the feed every second and displays new transactions without a page refresh. Keep the simulation command running in the background for continuous activity.
+```bash
+python manage.py migrate
+python manage.py seed_demo
+python manage.py runserver 127.0.0.1:8000
+```
+
+Open <http://127.0.0.1:8000/>. The `seed_demo` command creates sample records
+in the selected database, including demo accounts. Newly created accounts get
+random initial passwords printed once in the command output. Save those
+credentials securely. Existing accounts and passwords are preserved when the
+seed command runs again.
+
+The demo catalog is created by a management command, but it is stored in the
+database after seeding. The application reads and updates those records in the
+database while it runs; the products are not hard-coded as the live catalog.
+
+### Optional: run the full local simulation
+
+The full launcher starts background simulation and MQTT processes as well as
+the web server:
+
+```bash
+./start_iiams.sh
+```
+
+This launcher needs a PostgreSQL database when `DB_ENGINE=postgresql` and an
+MQTT broker reachable at `MQTT_HOST:MQTT_PORT`. For a simple SQLite-only web
+run without simulations, use the manual steps above. To use the local full
+simulation with SQLite, set `DB_ENGINE=sqlite` and install/run Mosquitto
+locally, or use Docker Compose for the MQTT broker.
+
+Set `SEED_DEMO_DATA=False` in `.env` to stop either launcher from running the
+demo seed commands automatically. The seed commands can still be run manually.
+
+## Run with Docker Compose
+
+Requirements: Docker and the Docker Compose plugin.
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+The Compose stack starts PostgreSQL, Mosquitto, and the Django web container.
+The web container waits for its dependencies, applies migrations, optionally
+seeds demo data, starts the business and IoT simulation processes, and then
+starts the web server. Open <http://127.0.0.1:8000/>.
+
+Inside the Compose network, the app connects to the database and broker using
+the service names `db` and `mqtt`; Compose sets these values for the web
+container. PostgreSQL data is stored in the `iiams_pgdata` Docker volume and
+survives ordinary container restarts.
+
+Stop the stack with `Ctrl+C`, or use `docker compose down`. The following
+command also deletes the PostgreSQL data volume and all data stored in it:
+
+```bash
+docker compose down -v
+```
+
+Rebuild the image after changing Python dependencies:
+
+```bash
+docker compose up --build
+```
+
+## Three-way invoice matching
+
+The purchase-to-payment workflow compares three records:
+
+1. **Purchase Order (PO):** the items, quantities, and prices that were
+   ordered.
+2. **Goods Receipt:** the quantities actually received against the PO.
+3. **Supplier Invoice:** the quantities and prices the supplier billed.
+
+When an invoice is recorded, IIAMS checks it against the PO and cumulative
+goods received. An invoice that matches is marked **Matched**; differences
+such as billing more than ordered or received, or a different unit price,
+are marked **Discrepancy**. An invoice can only be approved when it is matched,
+and the approval rules are checked again at approval time. The application
+also enforces separation of duties: an invoice's recorder cannot approve that
+same invoice. Rejected invoices require a reason.
+
+The matching rules are in `procurement/matching.py`; browser pages are in
+`dashboard/views/matching.py`.
+
+## Roles and access
+
+The main page access follows these role assignments:
+
+| Role | Main areas |
+| --- | --- |
+| Admin | All areas, including Users & Roles and System Admin |
+| Manager | Dashboard, assets, inventory, maintenance, procurement, suppliers, and audit log |
+| Warehouse | Dashboard, assets, inventory, and procurement; can receive goods |
+| Procurement | Dashboard, inventory, procurement, and suppliers |
+| Technician | Dashboard, assets, maintenance, and IoT Simulation |
+| Auditor | Dashboard, assets, inventory, maintenance, procurement, and audit log |
+
+Read and write access are checked on the server for both pages and API
+endpoints. Some roles can view an area without being able to manage its
+records. Purchase orders are read-only through the REST API so that edits and
+three-way matching remain in the audited application workflow.
+
+## API overview
+
+The API uses Django REST Framework with session authentication. Resource
+routes are mounted under:
+
+| Prefix | Resources |
+| --- | --- |
+| `/api/users/` | Accounts, departments, audit log |
+| `/api/assets/` | Assets, categories, locations |
+| `/api/inventory/` | Inventory items and the low-stock action |
+| `/api/maintenance/` | Work orders |
+| `/api/procurement/` | Suppliers and purchase orders |
+| `/api/simulation/` | Sensor readings |
+
+## Production configuration
+
+The included `.env.example` is a development template. Before running a
+public deployment:
+
+- Set `DEBUG=False`.
+- Set a unique `SECRET_KEY` of at least 50 characters.
+- Set `ALLOWED_HOSTS` to the exact hostnames serving the application; do not
+  use `*`.
+- Set a private `DB_PASSWORD` and other database connection values.
+- Set `SEED_DEMO_DATA=False` so demo users and sample records are not created
+  automatically.
+- Serve the site over HTTPS. With `DEBUG=False`, secure cookies, HTTPS
+  redirects, and HSTS are enabled by default. If TLS terminates at a trusted
+  reverse proxy, configure forwarded-protocol handling only when that proxy
+  reliably sets the header.
+- Keep the MQTT broker on a trusted private network. The bundled Mosquitto
+  configuration allows anonymous access for the demo and is not suitable for
+  an internet-facing broker.
+- Run the supplied Docker image or another production WSGI server; Django's
+  development server is for local development only.
+
+The settings reject a missing or placeholder production secret, wildcard or
+missing production hosts, and the example password when PostgreSQL is
+selected. `start_iiams.sh` is the local development launcher; Docker's
+`entrypoint.sh` uses Gunicorn when `DEBUG=False`.
+
+## Tests
+
+Run the complete Django test suite with SQLite:
+
+```bash
+DB_ENGINE=sqlite python manage.py test
+```
+
+SQLite is used for the temporary test database, so PostgreSQL is not required
+for this command. See [TESTING.md](TESTING.md) for additional commands and
+coverage details.
+
+## Troubleshooting
+
+- **Port 8000 is already in use:** stop the other local server or choose a
+  different port for `runserver`.
+- **PostgreSQL connection errors:** check `DB_ENGINE` and the `DB_*` values in
+  `.env`, and confirm the database service is running.
+- **MQTT connection errors:** check `MQTT_HOST` and `MQTT_PORT`, and make sure
+  a broker is running. MQTT is needed by the full simulation launcher, not
+  for the basic web-only steps.
+- **Login credentials:** inspect the output from the first seed command run;
+  random initial passwords are shown only when demo accounts are created.

@@ -1,22 +1,82 @@
+"""Models for the IoT simulation: readings, events and stock movements."""
+
 from django.db import models
+from django.db.models import F
+
 from assets.models import Asset
 
 
 class SensorReading(models.Model):
     """Synthetic IoT sensor reading used by the live digital-twin engine."""
 
+    class Source(models.TextChoices):
+        MQTT = 'MQTT', 'MQTT'
+        MANUAL = 'MANUAL', 'Manual trigger'
+
     asset = models.ForeignKey(Asset, on_delete=models.CASCADE, related_name='sensor_readings')
     temperature = models.FloatField(help_text='°C')
     vibration = models.FloatField(help_text='mm/s')
     timestamp = models.DateTimeField(auto_now_add=True)
     is_anomaly = models.BooleanField(default=False)
+    source = models.CharField(
+        max_length=10,
+        choices=Source.choices,
+        default=Source.MANUAL,
+        help_text=(
+            'Whether this reading arrived via the MQTT ingestion pipeline or a '
+            'manual/admin trigger.'
+        ),
+    )
+    source_topic = models.CharField(
+        max_length=120,
+        blank=True,
+        help_text='MQTT topic this reading was published on, e.g. iiams/sensors/5/reading.',
+    )
 
     class Meta:
         ordering = ['-timestamp']
+        indexes = [
+            models.Index(fields=['asset', 'timestamp']),
+            models.Index(fields=['timestamp']),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(source__in=['MQTT', 'MANUAL']),
+                name='sensor_source_valid',
+            ),
+        ]
 
     def __str__(self):
         flag = ' [ANOMALY]' if self.is_anomaly else ''
         return f"{self.asset.name} @ {self.timestamp:%Y-%m-%d %H:%M:%S}{flag}"
+
+
+class MqttPipelineStatus(models.Model):
+    """Singleton row tracking whether the MQTT ingestion pipeline is alive."""
+
+    last_message_at = models.DateTimeField(null=True, blank=True)
+    message_count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name_plural = 'MQTT pipeline status'
+
+    def __str__(self):
+        return f"MQTT pipeline: {self.message_count} messages, last at {self.last_message_at}"
+
+    @classmethod
+    def record_message(cls):
+        """Record an incoming MQTT message heartbeat."""
+        from django.utils import timezone
+
+        obj, _ = cls.objects.get_or_create(pk=1)
+        obj.last_message_at = timezone.now()
+        obj.message_count = F('message_count') + 1
+        obj.save(update_fields=['last_message_at', 'message_count'])
+
+    @classmethod
+    def current(cls):
+        """Return the singleton pipeline-status row, if it exists."""
+        return cls.objects.filter(pk=1).first()
 
 
 class SimulationEvent(models.Model):
@@ -31,11 +91,26 @@ class SimulationEvent(models.Model):
     event_type = models.CharField(max_length=40)
     message = models.CharField(max_length=300)
     severity = models.CharField(max_length=12, choices=Severity.choices, default=Severity.INFO)
-    asset = models.ForeignKey(Asset, null=True, blank=True, on_delete=models.SET_NULL, related_name='simulation_events')
+    asset = models.ForeignKey(
+        Asset,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='simulation_events',
+    )
     actor_name = models.CharField(max_length=120, default='Simulation Engine')
 
     class Meta:
         ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['created_at']),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(severity__in=['INFO', 'WARNING', 'CRITICAL']),
+                name='sim_event_severity_valid',
+            ),
+        ]
 
     def __str__(self):
         return f"{self.created_at:%H:%M:%S} {self.event_type}: {self.message}"
@@ -49,7 +124,11 @@ class InventoryTransaction(models.Model):
         OUTBOUND = 'OUTBOUND', 'Outbound'
 
     created_at = models.DateTimeField(auto_now_add=True)
-    item = models.ForeignKey('inventory.Inventory', on_delete=models.CASCADE, related_name='simulation_transactions')
+    item = models.ForeignKey(
+        'inventory.Inventory',
+        on_delete=models.CASCADE,
+        related_name='simulation_transactions',
+    )
     movement = models.CharField(max_length=10, choices=Movement.choices)
     quantity = models.PositiveIntegerField()
     reference = models.CharField(max_length=80, blank=True)
@@ -57,6 +136,16 @@ class InventoryTransaction(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['created_at']),
+            models.Index(fields=['item', 'created_at']),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(movement__in=['INBOUND', 'OUTBOUND']),
+                name='sim_tx_movement_valid',
+            ),
+        ]
 
     def __str__(self):
         return f"{self.movement} {self.quantity} x {self.item.sku}"

@@ -1,0 +1,95 @@
+{% extends "dashboard/base.html" %}
+{% block content %}
+<div class="pagehead">
+  <div>
+    <div class="eyebrow">Search</div>
+    <h1>{% if q %}Results for "{{ q }}"{% else %}Search everything{% endif %}</h1>
+    <span class="subtitle">{% if q %}{{ total }} match{{ total|pluralize }} across Assets, Inventory, Maintenance, Procurement and Suppliers{% else %}Type in the search box above to look across every module at once{% endif %}</span>
+  </div>
+</div>
+
+{% if q and total == 0 %}
+<div class="panel"><div style="padding:26px;color:#7f8d88">No matches found for "{{ q }}".</div></div>
+{% endif %}
+
+{% if results.assets %}
+<div class="panel" style="margin-bottom:16px">
+  <div class="panelhead"><b>Assets</b><span class="muted">{{ results.assets|length }} match{{ results.assets|length|pluralize }}</span></div>
+  <div class="tablewrap"><table class="table">
+    <thead><tr><th>Name</th><th>Serial</th><th>Location</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for a in results.assets %}
+      <tr class="data-row"><td><a class="row-link" href="{% url 'asset_detail' a.pk %}">{{ a.name }}</a></td>
+      <td class="mono">{{ a.serial_number }}</td><td>{{ a.location|default:"—" }}</td>
+      <td><span class="status {{ a.status }}">{{ a.get_status_display }}</span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endif %}
+
+{% if results.inventory %}
+<div class="panel" style="margin-bottom:16px">
+  <div class="panelhead"><b>Inventory</b><span class="muted">{{ results.inventory|length }} match{{ results.inventory|length|pluralize }}</span></div>
+  <div class="tablewrap"><table class="table">
+    <thead><tr><th>Item</th><th>SKU</th><th>Category</th><th>On hand</th></tr></thead>
+    <tbody>
+    {% for i in results.inventory %}
+      <tr class="data-row"><td><a class="row-link" href="{% url 'inventory_detail' i.pk %}">{{ i.item_name }}</a></td>
+      <td class="mono">{{ i.sku }}</td><td>{{ i.category }}</td>
+      <td><span class="{% if i.needs_reorder %}stock-low{% endif %}">{{ i.quantity_on_hand }}</span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endif %}
+
+{% if results.maintenance %}
+<div class="panel" style="margin-bottom:16px">
+  <div class="panelhead"><b>Maintenance</b><span class="muted">{{ results.maintenance|length }} match{{ results.maintenance|length|pluralize }}</span></div>
+  <div class="tablewrap"><table class="table">
+    <thead><tr><th>Work order</th><th>Asset</th><th>Status</th><th>Priority</th></tr></thead>
+    <tbody>
+    {% for m in results.maintenance %}
+      <tr class="data-row"><td><a class="row-link" href="{% url 'maintenance_detail' m.pk %}">{{ m.title }}</a></td>
+      <td>{{ m.asset }}</td><td><span class="status {{ m.status }}">{{ m.get_status_display }}</span></td>
+      <td>{{ m.get_priority_display }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endif %}
+
+{% if results.procurement %}
+<div class="panel" style="margin-bottom:16px">
+  <div class="panelhead"><b>Procurement</b><span class="muted">{{ results.procurement|length }} match{{ results.procurement|length|pluralize }}</span></div>
+  <div class="tablewrap"><table class="table">
+    <thead><tr><th>PO</th><th>Supplier</th><th>Status</th><th>Total</th></tr></thead>
+    <tbody>
+    {% for p in results.procurement %}
+      <tr class="data-row"><td class="mono">PO-{{ p.pk }}</td><td>{{ p.supplier }}</td>
+      <td><span class="status {{ p.status }}">{{ p.get_status_display }}</span></td>
+      <td>SAR {{ p.total_value|floatformat:0 }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <div style="padding:10px 18px 16px"><a href="{% url 'procurement' %}">Open Procurement →</a></div>
+</div>
+{% endif %}
+
+{% if results.suppliers %}
+<div class="panel" style="margin-bottom:16px">
+  <div class="panelhead"><b>Suppliers</b><span class="muted">{{ results.suppliers|length }} match{{ results.suppliers|length|pluralize }}</span></div>
+  <div class="tablewrap"><table class="table">
+    <thead><tr><th>Name</th><th>Contact</th><th>Email</th><th>Score</th></tr></thead>
+    <tbody>
+    {% for s in results.suppliers %}
+      <tr class="data-row"><td>{{ s.name }}</td><td>{{ s.contact_person|default:"—" }}</td>
+      <td>{{ s.email|default:"—" }}</td><td>{{ s.performance_score }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <div style="padding:10px 18px 16px"><a href="{% url 'suppliers' %}">Open Suppliers →</a></div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,14 +1,62 @@
-{% extends "dashboard/base.html" %}{% load dashboard_tags %}{% block content %}
-<div class="pagehead"><div><div class="eyebrow">Data management</div><h1>{{ title }}</h1></div>{% if create_url %}<a class="btn primary" href="{% url create_url %}">+ New</a>{% endif %}</div>
-<form class="toolbar" method="get"><input class="search" name="q" value="{{ search }}" placeholder="Search by name, ID, serial or SKU">{% if status_options %}<select name="status" class="filter-select"><option value="">All statuses</option>{% for value,label in status_options %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% endif %}<button class="btn">Filter</button><a class="btn" href="?">Reset</a></form>
-<div class="panel"><div class="tablewrap"><table class="table"><thead><tr>{% for c in columns %}<th>{{ c|cut:"_" }}</th>{% endfor %}{% if can_edit or section == 'inventory' %}<th>Actions</th>{% endif %}</tr></thead><tbody>
+{% extends "dashboard/base.html" %}
+{% load dashboard_tags %}
+{% block content %}
+<div class="pagehead">
+  <div>
+    <div class="eyebrow">Data management</div>
+    <h1>{{ title }}</h1>
+  </div>
+  <div class="head-actions">{% if extra_url %}<a class="btn" href="{% url extra_url %}">{{ extra_label }}</a>{% endif %}{% if create_url and can_edit != False %}<a class="btn primary" href="{% url create_url %}">+ New</a>{% endif %}</div>
+</div>
+<form class="toolbar" method="get">
+  <input class="search" name="q" value="{{ search }}" placeholder="Search by name, ID, serial or SKU">
+  {% if status_options %}
+    <select name="status" class="filter-select">
+      <option value="">All statuses</option>
+      {% for value,label in status_options %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  {% endif %}
+  <button class="btn">Filter</button>
+  <a class="btn" href="?">Reset</a>
+  <span style="flex:1"></span>
+  <a class="btn" href="?{% if search %}q={{ search|urlencode }}&{% endif %}{% if selected_status %}status={{ selected_status|urlencode }}&{% endif %}export=xlsx">⭳ Excel</a>
+  <a class="btn" href="?{% if search %}q={{ search|urlencode }}&{% endif %}{% if selected_status %}status={{ selected_status|urlencode }}&{% endif %}export=pdf">⭳ PDF</a>
+</form>
+<div class="panel">
+  <div class="tablewrap{% if scroll_table %} tablewrap-list{% endif %}">
+    <table class="table">
+      <thead>
+        <tr>
+          {% for c in columns %}<th class="{% if c == 'cost' or c == 'total_value' or c == 'quantity_on_hand' or c == 'reorder_level' %}num{% endif %}">{% if c == 'id' and section == 'procurement' %}Order{% else %}{{ c|label }}{% endif %}</th>{% endfor %}
+          {% if can_edit or section == 'inventory' %}<th>Actions</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
 {% for item in items %}<tr class="data-row">
 {% for c in columns %}
-<td>
+<td class="{% if c == 'cost' or c == 'total_value' or c == 'quantity_on_hand' or c == 'reorder_level' %}num{% elif c == 'title' or c == 'asset' %}cell-wrap{% endif %}">
 {% if c == 'name' and section == 'assets' %}
 <a class="row-link" href="{% url 'asset_detail' item.pk %}">{{ item.name }}</a>
 {% elif c == 'item_name' and section == 'inventory' %}
 <a class="row-link" href="{% url 'inventory_detail' item.pk %}">{{ item.item_name }}</a>
+{% elif c == 'title' and section == 'maintenance' %}
+<a class="row-link" href="{% url 'maintenance_detail' item.pk %}">{{ item.title }}</a>
+{% elif c == 'id' and section == 'procurement' %}
+<a class="row-link" href="{% url 'po_detail' item.pk %}">PO-{{ item.pk }}</a>
+{% elif c == 'asset' and section == 'maintenance' %}
+{{ item.asset.name }}<small class="cell-sub mono">{{ item.asset.serial_number }}</small>
+{% elif c == 'technician' or c == 'requested_by' %}
+{% with person=item|attr:c %}{% if person %}{{ person.get_full_name|default:person.username }}{% else %}—{% endif %}{% endwith %}
+{% elif c == 'maintenance_type' %}
+{{ item.get_maintenance_type_display }}
+{% elif c == 'priority' %}
+<span class="status {{ item.priority }}">{{ item.get_priority_display }}</span>
+{% elif c == 'scheduled_date' %}
+{{ item.scheduled_date|date:"Y-m-d H:i"|default:"—" }}
+{% elif c == 'order_date' or c == 'expected_delivery' %}
+{{ item|attr:c|date:"Y-m-d"|default:"—" }}
+{% elif c == 'cost' %}
+{% if item.cost %}SAR {{ item.cost|floatformat:0 }}{% else %}—{% endif %}
 {% elif c == 'status' %}
 <span class="status {{ item.status }}">{{ item.get_status_display }}</span>
 {% elif c == 'quantity_on_hand' and section == 'inventory' %}
@@ -34,8 +82,10 @@ SAR {{ item|attr:c|floatformat:0 }}
 {% if can_edit %}<a href="{% url 'inventory_receive' item.pk %}">Receive</a>
 <a href="{% url 'inventory_issue' item.pk %}">Issue</a>{% endif %}
 {% elif section == 'maintenance' %}
-<a href="{% url 'maintenance_edit' item.pk %}">Edit</a>
+<a href="{% url 'maintenance_detail' item.pk %}">View</a>
+{% if can_edit %}<a href="{% url 'maintenance_edit' item.pk %}">Edit</a>{% endif %}
 {% elif section == 'procurement' %}
+<a href="{% url 'po_detail' item.pk %}">View</a>
 <a href="{% url 'po_edit' item.pk %}">Edit</a>
 {% elif section == 'suppliers' %}
 <a href="{% url 'supplier_edit' item.pk %}">Edit</a>
@@ -45,5 +95,9 @@ SAR {{ item|attr:c|floatformat:0 }}
 </tr>
 {% empty %}
 <tr><td colspan="10">No records found.</td></tr>
-{% endfor %}</tbody></table></div></div>
+{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
 {% endblock %}

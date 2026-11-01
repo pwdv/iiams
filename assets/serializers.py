@@ -1,5 +1,6 @@
 from rest_framework import serializers
-from .models import Category, Location, Asset
+
+from .models import Asset, Category, Location
 
 
 class CategorySerializer(serializers.ModelSerializer):

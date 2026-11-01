@@ -1,0 +1,37 @@
+{% extends "dashboard/base.html" %}
+{% block content %}
+<div class="pagehead">
+  <div>
+    <div class="eyebrow">Procurement / Receive goods</div>
+    <h1>PO-{{ po.pk }}</h1>
+    <div class="subtitle">{{ po.supplier }} · <span class="status {{ po.status }}">{{ po.get_status_display }}</span></div>
+  </div>
+  <div class="head-actions"><a class="btn" href="{% url 'po_detail' po.pk %}">Cancel</a></div>
+</div>
+
+<div class="panel">
+  <div class="panelhead"><b>Enter what arrived</b><span class="muted">Only the units that physically arrived. Stock is updated when you save.</span></div>
+  <form method="post">{% csrf_token %}
+    <div class="tablewrap">
+      <table class="table">
+        <thead><tr><th>Item</th><th class="num">Ordered</th><th class="num">Already received</th><th class="num">Outstanding</th><th>Receive now</th></tr></thead>
+        <tbody>
+        {% for row in rows %}
+          <tr>
+            <td>{{ row.line.item.item_name }} <span class="mono muted">{{ row.line.item.sku }}</span></td>
+            <td class="num mono">{{ row.line.quantity_ordered }}</td>
+            <td class="num mono">{{ row.received }}</td>
+            <td class="num mono">{{ row.outstanding }}</td>
+            <td>{% if row.outstanding %}<input class="qty-input" type="number" min="0" max="{{ row.outstanding }}" name="qty_{{ row.line.pk }}" value="{{ row.entered }}" placeholder="0">{% else %}<span class="muted">Complete</span>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="panelbody" style="padding-top:18px">
+      <div class="field" style="max-width:340px"><label>Delivery note number (optional)</label><input name="delivery_note" maxlength="80" value="{{ delivery_note }}" placeholder="Supplier's delivery note / packing slip"></div>
+      <div class="actions" style="margin-top:16px"><button class="btn primary">Record delivery</button><a class="btn" href="{% url 'po_detail' po.pk %}">Cancel</a></div>
+    </div>
+  </form>
+</div>
+{% endblock %}

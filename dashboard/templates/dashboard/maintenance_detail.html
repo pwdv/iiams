@@ -1,0 +1,76 @@
+{% extends "dashboard/base.html" %}
+{% block content %}
+<div class="pagehead">
+  <div>
+    <div class="eyebrow">Maintenance / Work order detail</div>
+    <h1>{{ wo.title }}</h1>
+    <div class="subtitle mono">WO-{{ wo.pk }} · {{ wo.asset }}</div>
+  </div>
+  <div class="head-actions">
+    {% if can_manage %}
+      <a class="btn" href="{% url 'maintenance_edit' wo.pk %}">Edit work order</a>
+    {% endif %}
+    <a class="btn" href="{% url 'maintenance' %}">Back to Maintenance</a>
+  </div>
+</div>
+
+<div class="inventory-summary">
+  <div class="detail-field"><span>Status</span><b>{{ wo.get_status_display }}</b></div>
+  <div class="detail-field"><span>Priority</span><b>{{ wo.get_priority_display }}</b></div>
+  <div class="detail-field"><span>Type</span><b>{{ wo.get_maintenance_type_display }}</b></div>
+  <div class="detail-field"><span>Technician</span><b>{{ wo.technician|default:"Unassigned" }}</b></div>
+  <div class="detail-field"><span>Scheduled</span><b>{{ wo.scheduled_date|date:"Y-m-d H:i"|default:"—" }}</b></div>
+  <div class="detail-field"><span>Labor cost</span><b>{{ wo.cost }}</b></div>
+  <div class="detail-field"><span>Parts cost</span><b>{{ parts_cost }}</b></div>
+</div>
+
+{% if wo.description %}
+<div class="panel"><div class="panelhead"><b>Description</b></div>
+  <div style="padding:14px 18px;color:#3c4a44">{{ wo.description }}</div>
+</div>
+{% endif %}
+
+<div class="panel">
+  <div class="panelhead">
+    <b>Parts used</b>
+    <span class="muted">Consumed from inventory for this work order</span>
+  </div>
+  <div class="tablewrap">
+    <table class="table">
+      <thead>
+        <tr><th>Time</th><th>Item</th><th>Qty</th><th>Unit cost</th><th>Total</th><th>Notes</th></tr>
+      </thead>
+      <tbody>
+      {% for p in parts %}
+        <tr>
+          <td>{{ p.created_at|date:"Y-m-d H:i" }}</td>
+          <td>{{ p.item.item_name }} <span class="mono muted">{{ p.item.sku }}</span></td>
+          <td class="mono">{{ p.quantity }}</td>
+          <td class="mono">{{ p.unit_cost }}</td>
+          <td class="mono">{{ p.total_cost }}</td>
+          <td>{{ p.notes|default:"—" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6">No parts recorded for this work order yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if can_manage %}
+  <form method="post" style="padding:16px 18px;display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end">
+    {% csrf_token %}
+    <div class="field"><label>Inventory item</label>{{ part_form.item }}</div>
+    <div class="field"><label>Quantity</label>{{ part_form.quantity }}</div>
+    <div class="field"><label>Unit cost</label>{{ part_form.unit_cost }}</div>
+    <div class="field" style="flex:1;min-width:160px"><label>Notes</label>{{ part_form.notes }}</div>
+    <button class="btn primary" type="submit">Add part</button>
+  </form>
+  {% if part_errors %}
+    <div style="padding:0 18px 16px;color:#b3413a">
+      {% for e in part_errors %}<div>{{ e }}</div>{% endfor %}
+    </div>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,5 +1,6 @@
 from rest_framework import serializers
-from .models import User, Department, AuditLog
+
+from .models import AuditLog, Department, User
 
 
 class DepartmentSerializer(serializers.ModelSerializer):
@@ -11,7 +12,16 @@ class DepartmentSerializer(serializers.ModelSerializer):
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ['id', 'username', 'first_name', 'last_name', 'email', 'role', 'department', 'is_active']
+        fields = [
+            'id',
+            'username',
+            'first_name',
+            'last_name',
+            'email',
+            'role',
+            'department',
+            'is_active',
+        ]
 
 
 class AuditLogSerializer(serializers.ModelSerializer):

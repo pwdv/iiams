@@ -1,0 +1,14 @@
+.venv
+venv
+__pycache__
+*.pyc
+*.pyo
+db.sqlite3
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+outputs
+*.sqlite3
+.DS_Store

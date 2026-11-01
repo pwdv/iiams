@@ -1,0 +1,94 @@
+{% extends "dashboard/base.html" %}
+{% block content %}
+<div class="pagehead">
+  <div>
+    <div class="eyebrow">Procurement / Purchase order</div>
+    <h1>PO-{{ po.pk }}</h1>
+    <div class="subtitle">{{ po.supplier }}</div>
+  </div>
+  <div class="head-actions">
+    {% if can_manage %}<a class="btn" href="{% url 'po_edit' po.pk %}">Edit order</a>{% endif %}
+    {% if can_edit_lines %}<a class="btn" href="{% url 'po_line_add' po.pk %}">+ Add line</a>{% endif %}
+    {% if can_receive %}<a class="btn primary" href="{% url 'po_receive' po.pk %}">Receive goods</a>{% endif %}
+    {% if can_invoice %}<a class="btn primary" href="{% url 'invoice_create' po.pk %}">Record invoice</a>{% endif %}
+    <a class="btn" href="{% url 'procurement' %}">Back to Purchase Orders</a>
+  </div>
+</div>
+
+<div class="facts">
+  <div class="fact"><span>Status</span><b><span class="status {{ po.status }}">{{ po.get_status_display }}</span></b></div>
+  <div class="fact"><span>Supplier</span><b>{{ po.supplier }}</b></div>
+  <div class="fact"><span>Requested by</span><b>{{ po.requested_by|default:"—" }}</b></div>
+  <div class="fact"><span>Order date</span><b>{{ po.order_date|date:"Y-m-d" }}</b></div>
+  <div class="fact"><span>Expected delivery</span><b>{{ po.expected_delivery|date:"Y-m-d"|default:"—" }}</b></div>
+  <div class="fact"><span>Order total</span><b>SAR {% if lines %}{{ lines_total|floatformat:2 }}{% else %}{{ po.total_value|floatformat:2 }}{% endif %}</b></div>
+</div>
+
+<div class="panel">
+  <div class="panelhead"><b>Order lines</b><span class="muted">What was ordered, received and billed</span></div>
+  <div class="tablewrap">
+    <table class="table">
+      <thead><tr><th>Item</th><th class="num">Ordered</th><th class="num">Unit price</th><th class="num">Line total</th><th class="num">Received</th><th class="num">Outstanding</th><th class="num">Billed</th>{% if can_edit_lines %}<th></th>{% endif %}</tr></thead>
+      <tbody>
+      {% for row in lines %}
+        <tr>
+          <td><a class="row-link" href="{% url 'inventory_detail' row.line.item.pk %}">{{ row.line.item.item_name }}</a> <span class="mono muted">{{ row.line.item.sku }}</span></td>
+          <td class="num mono">{{ row.line.quantity_ordered }}</td>
+          <td class="num mono">{{ row.line.unit_price }}</td>
+          <td class="num mono">{{ row.line.line_total|floatformat:2 }}</td>
+          <td class="num mono">{{ row.received }}</td>
+          <td class="num mono">{% if row.outstanding %}<span class="match-bad">{{ row.outstanding }}</span>{% else %}0{% endif %}</td>
+          <td class="num mono">{{ row.billed }}</td>
+          {% if can_edit_lines %}<td class="row-actions">{% if row.deletable %}<form class="inline-form" method="post" action="{% url 'po_line_delete' po.pk row.line.pk %}" onsubmit="return confirm('Remove this line from the order?')">{% csrf_token %}<button class="btn" type="submit">Remove</button></form>{% endif %}</td>{% endif %}
+        </tr>
+      {% empty %}
+        <tr><td colspan="8">This order has no lines yet.{% if can_edit_lines %} Use <b>+ Add line</b> to list what is being ordered; receiving and invoice matching work from these lines.{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="panel" style="margin-top:24px">
+  <div class="panelhead"><b>Goods received</b><span class="muted">{{ receipts|length }} deliver{{ receipts|length|pluralize:"y,ies" }}</span></div>
+  <div class="tablewrap">
+    <table class="table">
+      <thead><tr><th>Receipt</th><th>Received at</th><th>Delivery note</th><th>Received by</th><th>Items</th></tr></thead>
+      <tbody>
+      {% for receipt in receipts %}
+        <tr>
+          <td class="mono">GRN-{{ receipt.pk }}</td>
+          <td>{{ receipt.received_at|date:"Y-m-d H:i" }}</td>
+          <td>{{ receipt.delivery_note|default:"—" }}</td>
+          <td>{{ receipt.received_by|default:"—" }}</td>
+          <td>{% for rl in receipt.lines.all %}{{ rl.quantity_received }} × {{ rl.po_line.item.item_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5">Nothing has been received against this order yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="panel" style="margin-top:24px">
+  <div class="panelhead"><b>Supplier invoices</b><span class="muted">Each one is matched against the order and the goods received</span></div>
+  <div class="tablewrap">
+    <table class="table">
+      <thead><tr><th>Invoice</th><th>Date</th><th class="num">Amount</th><th>Match result</th></tr></thead>
+      <tbody>
+      {% for invoice in invoices %}
+        <tr class="data-row">
+          <td><a class="row-link" href="{% url 'invoice_detail' invoice.pk %}">{{ invoice.invoice_number }}</a></td>
+          <td>{{ invoice.invoice_date|date:"Y-m-d" }}</td>
+          <td class="num mono">SAR {{ invoice.total|floatformat:2 }}</td>
+          <td><span class="status {{ invoice.status }}">{{ invoice.get_status_display }}</span></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4">No invoices recorded for this order yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

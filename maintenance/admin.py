@@ -5,6 +5,8 @@ from .models import MaintenanceRequest, MaintenancePart
 
 @admin.register(MaintenanceRequest)
 class MaintenanceRequestAdmin(admin.ModelAdmin):
+    """Work-order admin with the scheduling and status fields visible."""
+
     list_display = (
         "id",
         "title",
@@ -33,6 +35,8 @@ class MaintenanceRequestAdmin(admin.ModelAdmin):
 
 @admin.register(MaintenancePart)
 class MaintenancePartAdmin(admin.ModelAdmin):
+    """Admin for parts consumed on work orders."""
+
     list_display = (
         "id",
         "maintenance",

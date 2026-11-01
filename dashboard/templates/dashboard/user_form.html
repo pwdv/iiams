@@ -1,0 +1,23 @@
+{% extends "dashboard/base.html" %}
+{% block content %}
+<div class="pagehead">
+  <div><div class="eyebrow">Access control / Users & Roles</div><h1>{{ page_title }}</h1></div>
+  <a class="btn" href="{% url 'users' %}">Back to users</a>
+</div>
+<div class="panel"><div class="panelbody">
+  <form method="post">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="formgrid">
+      {% for field in form %}
+        <div class="field{% if field.name == 'password1' or field.name == 'password2' %} full-field{% endif %}">
+          {{ field.label_tag }}{{ field }}
+          {% if field.help_text %}<small class="muted">{{ field.help_text|safe }}</small>{% endif %}
+          {% if field.errors %}<div class="form-errors">{{ field.errors }}</div>{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+    <div class="actions"><button class="btn primary" type="submit">Save changes</button><a class="btn" href="{% url 'users' %}">Cancel</a></div>
+  </form>
+</div></div>
+{% endblock %}

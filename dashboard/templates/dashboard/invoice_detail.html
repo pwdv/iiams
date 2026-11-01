@@ -1,0 +1,72 @@
+{% extends "dashboard/base.html" %}
+{% block content %}
+<div class="pagehead">
+  <div>
+    <div class="eyebrow">Procurement / Invoice</div>
+    <h1>Invoice {{ invoice.invoice_number }}</h1>
+    <div class="subtitle">{{ invoice.po.supplier }} · <a class="row-link" href="{% url 'po_detail' invoice.po.pk %}">PO-{{ invoice.po.pk }}</a></div>
+  </div>
+  <div class="head-actions">
+    {% if can_decide %}
+      <form class="inline-form" method="post" action="{% url 'invoice_action' invoice.pk 'rematch' %}">{% csrf_token %}<button class="btn" type="submit">Re-run match</button></form>
+      {% if can_approve %}<form class="inline-form" method="post" action="{% url 'invoice_action' invoice.pk 'approve' %}">{% csrf_token %}<button class="btn primary" type="submit">Approve for payment</button></form>{% endif %}
+    {% endif %}
+    <a class="btn" href="{% url 'invoices' %}">All invoices</a>
+  </div>
+</div>
+
+<div class="facts">
+  <div class="fact"><span>Match result</span><b><span class="status {{ invoice.status }}">{{ invoice.get_status_display }}</span></b></div>
+  <div class="fact"><span>Invoice date</span><b>{{ invoice.invoice_date|date:"Y-m-d" }}</b></div>
+  <div class="fact"><span>Invoice amount</span><b>SAR {{ invoice.total|floatformat:2 }}</b></div>
+  <div class="fact"><span>Recorded by</span><b>{{ invoice.recorded_by|default:"—" }}</b></div>
+  <div class="fact"><span>Recorded at</span><b>{{ invoice.created_at|date:"Y-m-d H:i" }}</b></div>
+  {% if invoice.decided_at %}<div class="fact"><span>{% if invoice.status == 'APPROVED' %}Approved{% else %}Rejected{% endif %} by</span><b>{{ invoice.decided_by|default:"—" }}<br><small class="muted">{{ invoice.decided_at|date:"Y-m-d H:i" }}</small></b></div>{% endif %}
+</div>
+
+{% if approve_note %}
+<div class="callout-warn"><b>Matched, waiting for approval</b>{{ approve_note }}</div>
+{% endif %}
+
+{% if invoice.status == 'DISCREPANCY' %}
+<div class="callout-warn"><b>This invoice does not match the order and the goods received.</b>It should not be paid until the supplier corrects it or the missing goods arrive.
+  <ul class="issue-list" style="margin-top:6px">{% for line in summary_lines %}<li>{{ line }}</li>{% endfor %}</ul>
+</div>
+{% elif invoice.status == 'REJECTED' %}
+<div class="callout-warn"><b>Rejected</b>{{ invoice.decision_note }}</div>
+{% endif %}
+
+<div class="panel">
+  <div class="panelhead"><b>Three-way comparison</b><span class="muted">Purchase order · goods received · supplier invoice</span></div>
+  <div class="tablewrap">
+    <table class="table">
+      <thead><tr><th>Item</th><th class="num">Ordered</th><th class="num">PO price</th><th class="num">Received</th><th class="num">Billed</th><th class="num">Billed price</th><th>Result</th></tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr>
+          <td>{{ row.item.item_name }}</td>
+          <td class="num mono">{{ row.ordered_qty }}</td>
+          <td class="num mono">{{ row.ordered_price }}</td>
+          <td class="num mono">{{ row.received_qty }}</td>
+          <td class="num mono">{{ row.billed_qty }}</td>
+          <td class="num mono">{{ row.billed_price }}</td>
+          <td>{% if row.ok %}<span class="match-ok">✓ Matches</span>{% else %}<ul class="issue-list">{% for issue in row.issues %}<li>{{ issue }}</li>{% endfor %}</ul>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if can_decide %}
+<div class="panel" style="margin-top:24px">
+  <div class="panelhead"><b>Reject this invoice</b><span class="muted">Use when the supplier needs to send a corrected invoice</span></div>
+  <div class="panelbody">
+    <form method="post" action="{% url 'invoice_action' invoice.pk 'reject' %}" class="reject-row" onsubmit="return confirm('Reject this invoice?')">{% csrf_token %}
+      <input type="text" name="reason" placeholder="Reason (required), e.g. Price differs from the agreed PO price" maxlength="255" required>
+      <button class="btn" type="submit">Reject invoice</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

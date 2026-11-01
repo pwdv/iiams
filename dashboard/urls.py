@@ -1,4 +1,7 @@
+"""URL routes for the dashboard and every module page it hosts."""
+
 from django.urls import path
+
 from . import views
 
 urlpatterns = [
@@ -15,11 +18,15 @@ urlpatterns = [
     path('inventory/<int:pk>/receive/', views.inventory_receive, name='inventory_receive'),
     path('inventory/<int:pk>/issue/', views.inventory_issue, name='inventory_issue'),
     path('maintenance/', views.maintenance_page, name='maintenance'),
+    path('maintenance/<int:pk>/', views.maintenance_detail, name='maintenance_detail'),
     path('procurement/', views.procurement_page, name='procurement'),
     path('suppliers/', views.suppliers_page, name='suppliers'),
     path('suppliers/new/', views.supplier_create, name='supplier_create'),
     path('suppliers/<int:pk>/edit/', views.supplier_edit, name='supplier_edit'),
     path('users/', views.users_page, name='users'),
+    path('users/new/', views.user_create, name='user_create'),
+    path('users/<int:pk>/edit/', views.user_edit, name='user_edit'),
+    path('users/<int:pk>/password/', views.user_password_reset, name='user_password_reset'),
     path('audit-log/', views.audit_page, name='audit'),
     path('simulation/', views.simulation_page, name='simulation'),
     path('admin-console/', views.admin_console, name='admin_console'),
@@ -32,7 +39,27 @@ urlpatterns = [
     path('maintenance/<int:pk>/edit/', views.maintenance_edit, name='maintenance_edit'),
     path('procurement/new/', views.po_create, name='po_create'),
     path('procurement/<int:pk>/edit/', views.po_edit, name='po_edit'),
+    path('procurement/<int:pk>/', views.po_detail, name='po_detail'),
+    path('procurement/<int:pk>/lines/add/', views.po_line_add, name='po_line_add'),
+    path(
+        'procurement/<int:pk>/lines/<int:line_pk>/delete/',
+        views.po_line_delete,
+        name='po_line_delete',
+    ),
+    path('procurement/<int:pk>/receive/', views.po_receive, name='po_receive'),
+    path('procurement/<int:pk>/invoices/new/', views.invoice_create, name='invoice_create'),
+    path('invoices/', views.invoices_page, name='invoices'),
+    path('invoices/<int:pk>/', views.invoice_detail, name='invoice_detail'),
+    path('invoices/<int:pk>/<str:action>/', views.invoice_action, name='invoice_action'),
     path('simulation/run/', views.run_simulation, name='run_simulation'),
     path('simulation/feed/', views.simulation_feed, name='simulation_feed'),
     path('simulation/tick/', views.simulation_tick, name='simulation_tick'),
+    path('notifications/', views.notifications_page, name='notifications'),
+    path('notifications/<int:pk>/open/', views.notification_open, name='notification_open'),
+    path(
+        'notifications/mark-all-read/',
+        views.notifications_mark_all_read,
+        name='notifications_mark_all_read',
+    ),
+    path('search/', views.global_search, name='global_search'),
 ]
