@@ -77,6 +77,8 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         initial_passwords = []
+        configured_password = os.environ.get("DEMO_PASSWORD")
+
         for (
             username,
             first_name,
@@ -91,6 +93,7 @@ class Command(BaseCommand):
                 dept_name=dept_name,
                 defaults={"location": "Riyadh, Saudi Arabia"},
             )
+
             user, created = User.objects.get_or_create(
                 username=username,
                 defaults={
@@ -104,21 +107,26 @@ class Command(BaseCommand):
                     "is_active": True,
                 },
             )
-if created:
-    password = os.environ.get("DEMO_PASSWORD") or get_random_string(24)
-    user.set_password(password)
-    user.save()
-    initial_passwords.append((username, password))
-    status = "created"
 
-elif username == "admin" and os.environ.get("DEMO_PASSWORD"):
-    user.set_password(os.environ["DEMO_PASSWORD"])
-    user.save(update_fields=["password"])
-    status = "password reset"
+            if created:
+                password = configured_password or get_random_string(24)
+                user.set_password(password)
+                user.save()
+                if not configured_password:
+                    initial_passwords.append((username, password))
+                status = "created"
 
-else:
-    status = "already exists; password preserved"
-self.stdout.write(self.style.SUCCESS(f"{username}: {status}"))
+            elif username == "admin" and configured_password:
+                user.set_password(configured_password)
+                user.save(update_fields=["password"])
+                status = "password reset"
+
+            else:
+                status = "already exists; password preserved"
+
+            self.stdout.write(
+                self.style.SUCCESS(f"{username}: {status}")
+            )
 
         system_user, _ = User.objects.get_or_create(
             username="system",
@@ -131,11 +139,20 @@ self.stdout.write(self.style.SUCCESS(f"{username}: {status}"))
                 "is_superuser": False,
             },
         )
+
         system_user.is_active = False
         system_user.set_unusable_password()
         system_user.save()
-        self.stdout.write(self.style.SUCCESS("Demo accounts are ready. Existing passwords were preserved."))
+
+        self.stdout.write(
+            self.style.SUCCESS(
+                "Demo accounts are ready. Existing passwords were preserved."
+            )
+        )
+
         if initial_passwords:
-            self.stdout.write("Initial passwords for newly created accounts (save these now):")
+            self.stdout.write(
+                "Initial passwords for newly created accounts:"
+            )
             for username, password in initial_passwords:
                 self.stdout.write(f"  {username}: {password}")
