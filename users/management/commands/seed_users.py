@@ -104,14 +104,21 @@ class Command(BaseCommand):
                     "is_active": True,
                 },
             )
-            if created:
-                password = os.environ.get("DEMO_PASSWORD") or get_random_string(24)
-                user.set_password(password)
-                user.save()
-                initial_passwords.append((username, password))
-            self.stdout.write(
-                self.style.SUCCESS(f"{username}: {'created' if created else 'already exists; preserved'}")
-            )
+if created:
+    password = os.environ.get("DEMO_PASSWORD") or get_random_string(24)
+    user.set_password(password)
+    user.save()
+    initial_passwords.append((username, password))
+    status = "created"
+
+elif username == "admin" and os.environ.get("DEMO_PASSWORD"):
+    user.set_password(os.environ["DEMO_PASSWORD"])
+    user.save(update_fields=["password"])
+    status = "password reset"
+
+else:
+    status = "already exists; password preserved"
+self.stdout.write(self.style.SUCCESS(f"{username}: {status}"))
 
         system_user, _ = User.objects.get_or_create(
             username="system",
