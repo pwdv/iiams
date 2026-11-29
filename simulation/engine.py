@@ -1,3 +1,4 @@
+import math
 import random
 from datetime import timedelta
 from decimal import Decimal
@@ -9,6 +10,7 @@ from assets.models import Asset
 from inventory.models import Inventory
 from maintenance.models import MaintenanceRequest
 from procurement.models import PurchaseOrder, PurchaseOrderLine, Supplier
+from simulation.anomaly_detection import predict_anomaly
 from simulation.models import InventoryTransaction, SensorReading, SimulationEvent
 from users.models import AuditLog, User
 from users.notify import notify, notify_many
@@ -57,14 +59,24 @@ def ingest_sensor_reading(asset, temperature, vibration):
     the IoT pipeline: the device/publisher only measures and sends data, it
     never touches the database directly.
     """
+    try:
+        temperature = float(temperature)
+        vibration = float(vibration)
+    except (TypeError, ValueError) as exc:
+        raise ValueError('Temperature and vibration must be numeric.') from exc
+    if not math.isfinite(temperature) or not math.isfinite(vibration):
+        raise ValueError('Temperature and vibration must be finite numbers.')
+
     now = timezone.now()
     anomaly = temperature > TEMP_THRESHOLD or vibration > VIBRATION_THRESHOLD
+    ai_anomaly = predict_anomaly(temperature, vibration)
 
     reading = SensorReading.objects.create(
         asset=asset,
         temperature=temperature,
         vibration=vibration,
         is_anomaly=anomaly,
+        ai_is_anomaly=ai_anomaly,
         source=SensorReading.Source.MQTT,
     )
     asset.last_seen = now
@@ -89,9 +101,9 @@ def ingest_sensor_reading(asset, temperature, vibration):
         status=MaintenanceRequest.Status.OPEN,
         maintenance_type=MaintenanceRequest.MaintenanceType.CORRECTIVE,
         priority=MaintenanceRequest.Priority.CRITICAL,
-        title='Automatic Predictive Maintenance Alert',
+        title='Automatic Sensor Anomaly Alert',
         description=(
-            f'Automatic predictive alert: temperature {temperature}°C, '
+            f'Automatic sensor threshold alert: temperature {temperature}°C, '
             f'vibration {vibration} mm/s.'
         ),
         requested_by=None,  # raised by the system, not by any user

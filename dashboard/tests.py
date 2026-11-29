@@ -90,18 +90,69 @@ class OperationsConsoleTests(TestCase):
             Inventory.objects.filter(quantity_on_hand__lte=10).count(),
         )
 
-    def test_stock_health_by_category(self):
-        # Four SKUs in one category, two of them sitting at their reorder level.
+    def _gauge(self, page, label):
+        return next(g for g in page.context['gauges'] if g['label'] == label)
+
+    def test_stock_health_gauge(self):
+        # Four SKUs, two of them sitting at their reorder level.
         for index in range(4):
             self._item(f'SK-{index}', qty=10 if index < 2 else 20, level=10)
 
         page = self.client.get('/dashboard/')
-        category = page.context['categories'][0]
-        self.assertEqual(category.name, 'Networking')
-        self.assertEqual(category.total, 4)
-        self.assertEqual(category.low, 2)
-        self.assertEqual(category.healthy, 2)
-        self.assertEqual(category.pct, 50)
+        gauge = self._gauge(page, 'Stock health')
+        self.assertEqual(gauge['pct'], 50)
+        self.assertEqual(gauge['tone'], 'warn')
+        self.assertEqual(gauge['arc'], 150)
+        self.assertContains(page, 'class="gauge warn"')
+        self.assertNotContains(page, 'Stock health by category')
+
+    def test_gauge_colours_follow_the_thresholds(self):
+        from dashboard.views.core import gauge
+
+        self.assertEqual(gauge('x', '', 80, 100, '', '/')['tone'], 'ok')
+        self.assertEqual(gauge('x', '', 79, 100, '', '/')['tone'], 'warn')
+        self.assertEqual(gauge('x', '', 50, 100, '', '/')['tone'], 'warn')
+        self.assertEqual(gauge('x', '', 49, 100, '', '/')['tone'], 'danger')
+        idle = gauge('x', '', 0, 0, '', '/')
+        self.assertEqual((idle['tone'], idle['pct'], idle['arc']), ('idle', None, 0))
+
+    def test_stock_availability_counts_zero_stock(self):
+        self._item('Z-0', qty=0, level=10)
+        self._item('Z-1', qty=50, level=10)
+
+        gauge = self._gauge(self.client.get('/dashboard/'), 'Stock availability')
+        self.assertEqual(gauge['pct'], 50)
+        self.assertIn('1 out of stock', gauge['detail'])
+
+    def test_overdue_work_orders_lower_the_maintenance_gauge(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from assets.models import Asset
+        from maintenance.models import MaintenanceRequest
+
+        asset = Asset.objects.create(
+            name='Pump', category=self.category, serial_number='P-1',
+        )
+        now = timezone.now()
+        MaintenanceRequest.objects.create(
+            asset=asset, title='Late', scheduled_date=now - timedelta(days=2),
+        )
+        MaintenanceRequest.objects.create(
+            asset=asset, title='Planned', scheduled_date=now + timedelta(days=2),
+        )
+
+        gauge = self._gauge(self.client.get('/dashboard/'), 'Maintenance on time')
+        self.assertEqual(gauge['pct'], 50)
+        self.assertEqual(gauge['detail'], '1 overdue of 2 open')
+
+    def test_gauges_respect_role_permissions(self):
+        User.objects.create_user('tech', password='pw', role='TECHNICIAN')
+        self.client.login(username='tech', password='pw')
+
+        labels = [g['label'] for g in self.client.get('/dashboard/').context['gauges']]
+        self.assertEqual(labels, ['Asset availability', 'Maintenance on time'])
 
     def test_attention_includes_low_stock_and_open_maintenance(self):
         from assets.models import Asset

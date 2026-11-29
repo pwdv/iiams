@@ -12,9 +12,11 @@ tests do not require demo data or a running MQTT broker.
   purchase order and received goods, price mismatches, duplicate invoices,
   approval and rejection, separation of duties, notifications, and procurement
   page permissions and behavior.
-- **Sensor alerts (`simulation/tests.py`)**: sensor anomaly classification,
-  automatic critical maintenance requests, technician assignment,
-  notifications, and prevention of duplicate open work orders for an asset.
+- **Sensor alerts and AI detection (`simulation/tests.py`)**: threshold
+  classification, AI result storage and comparison, missing/insufficient model
+  data, invalid readings, MQTT callback integration without a live broker,
+  automatic critical maintenance requests, notifications, and prevention of
+  duplicate open work orders for an asset.
 - **Assets (`assets/tests.py`)**: automatic asset tag generation, assignment
   history and audit logging, assignee notification, and denial of assignment
   to read-only users.
@@ -34,6 +36,7 @@ Install the packages listed in `requirements.txt` and create `.env` from
 this command only; this does not change `.env`:
 
 ```bash
+DB_ENGINE=sqlite python manage.py collectstatic --noinput
 DB_ENGINE=sqlite python manage.py test
 ```
 
@@ -65,5 +68,7 @@ to create a temporary database (`CREATEDB`).
   this does not replace the test results.
 
 The tests do not connect to external services or a live MQTT broker. Sensor
-ingestion is covered by testing its reading-processing logic directly; a live
-Mosquitto integration test is not currently included.
+ingestion is covered by invoking the MQTT message callback with a local fake
+client. Model prediction behavior is tested without requiring live sensor
+devices or a broker. Training on real historical records should be done
+explicitly with `python manage.py train_anomaly_model` after data review.

@@ -86,6 +86,13 @@ MQTT_HOST = env('MQTT_HOST', default='127.0.0.1')
 MQTT_PORT = env.int('MQTT_PORT', default=1883)
 MQTT_TOPIC_PREFIX = env('MQTT_TOPIC_PREFIX', default='iiams/sensors')
 
+AI_ANOMALY_MODEL_PATH = env(
+    'AI_ANOMALY_MODEL_PATH',
+    default=str(BASE_DIR / 'var' / 'models' / 'sensor_isolation_forest.joblib'),
+)
+AI_ANOMALY_CONTAMINATION = env.float('AI_ANOMALY_CONTAMINATION', default=0.03)
+AI_ANOMALY_MIN_TRAINING_SAMPLES = env.int('AI_ANOMALY_MIN_TRAINING_SAMPLES', default=50)
+
 if env('DB_ENGINE', default='postgresql') == 'sqlite':
     DATABASES = {
         'default': {

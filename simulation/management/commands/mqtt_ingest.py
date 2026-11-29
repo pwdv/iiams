@@ -51,7 +51,7 @@ class Command(BaseCommand):
                     )
                 )
                 return
-            except (KeyError, ValueError, json.JSONDecodeError) as exc:
+            except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
                 self.stderr.write(
                     self.style.ERROR(f'Malformed message on {msg.topic}: {exc}')
                 )

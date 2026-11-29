@@ -18,6 +18,11 @@ class SensorReading(models.Model):
     vibration = models.FloatField(help_text='mm/s')
     timestamp = models.DateTimeField(auto_now_add=True)
     is_anomaly = models.BooleanField(default=False)
+    ai_is_anomaly = models.BooleanField(
+        null=True,
+        blank=True,
+        help_text='Isolation Forest result; blank when no trained model was available.',
+    )
     source = models.CharField(
         max_length=10,
         choices=Source.choices,

@@ -44,6 +44,7 @@
       <div class="metric"><span>Engine state</span><strong id="engineState" class="ok-text">Running</strong></div>
       <div class="metric"><span>Latest sensor</span><strong id="readingAsset">—</strong></div>
       <div class="metric"><span>Temperature</span><strong><span id="readingTemp">—</span> °C</strong></div>
+      <div class="metric"><span>AI result</span><strong id="readingAiResult">Not evaluated</strong></div>
     </div>
     <div class="sim-note"><b>Autonomous business engine</b><span>Employees continuously consume stock, receiving staff receive supplier deliveries, procurement reacts to low stock, and technicians handle maintenance. The browser only displays the stream.</span></div>
   </div>
@@ -76,8 +77,8 @@
 
 <div class="panel" style="margin-top:24px">
   <div class="panelhead"><b>Latest sensor readings</b><span id="readingCount" class="muted">{{ readings|length }} stored</span></div>
-  <div class="tablewrap tablewrap-scroll"><table class="table" id="readingTable"><thead><tr><th>Time</th><th>Asset</th><th>Temperature</th><th>Vibration</th><th>State</th><th>Source</th><th>MQTT Topic</th></tr></thead><tbody>
-  {% for r in readings %}<tr><td class="mono">{{ r.timestamp|date:"H:i:s" }}</td><td>{{ r.asset.name }}</td><td>{{ r.temperature }} °C</td><td>{{ r.vibration }} mm/s</td><td>{% if r.is_anomaly %}<span class="status RETIRED">Anomaly</span>{% else %}<span class="status ACTIVE">Normal</span>{% endif %}</td><td>{{ r.get_source_display }}</td><td class="mono">{{ r.source_topic|default:"—" }}</td></tr>{% empty %}<tr><td colspan="7">No readings yet.</td></tr>{% endfor %}
+  <div class="tablewrap tablewrap-scroll"><table class="table" id="readingTable"><thead><tr><th>Time</th><th>Asset</th><th>Temperature</th><th>Vibration</th><th>Threshold result</th><th>AI result</th><th>Source</th><th>MQTT Topic</th></tr></thead><tbody>
+  {% for r in readings %}<tr><td class="mono">{{ r.timestamp|date:"H:i:s" }}</td><td>{{ r.asset.name }}</td><td>{{ r.temperature }} °C</td><td>{{ r.vibration }} mm/s</td><td>{% if r.is_anomaly %}<span class="status RETIRED">Anomaly</span>{% else %}<span class="status ACTIVE">Normal</span>{% endif %}</td><td>{% if r.ai_is_anomaly == None %}<span class="muted">Not evaluated</span>{% elif r.ai_is_anomaly %}<span class="status RETIRED">Anomaly</span>{% else %}<span class="status ACTIVE">Normal</span>{% endif %}</td><td>{{ r.get_source_display }}</td><td class="mono">{{ r.source_topic|default:"—" }}</td></tr>{% empty %}<tr><td colspan="8">No readings yet.</td></tr>{% endfor %}
   </tbody></table></div>
 </div>
 
@@ -101,6 +102,7 @@
     document.getElementById('readingAsset').textContent=r.asset;
     document.getElementById('readingTemp').textContent=r.temperature;
     document.getElementById('readingTime').textContent=r.time;
+    document.getElementById('readingAiResult').textContent=r.ai_anomaly===null?'Not evaluated':(r.ai_anomaly?'Anomaly':'Normal');
   }
   function renderMovements(items){
     if(!items || !items.length)return;

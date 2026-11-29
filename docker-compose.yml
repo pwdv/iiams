@@ -34,6 +34,8 @@ services:
       MQTT_PORT: 1883
     ports:
       - "8000:8000"
+    volumes:
+      - iiams_models:/app/var/models
     depends_on:
       db:
         condition: service_healthy
@@ -43,3 +45,4 @@ services:
 
 volumes:
   iiams_pgdata:
+  iiams_models:

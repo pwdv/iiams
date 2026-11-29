@@ -1,3 +1,4 @@
+import os
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.utils.crypto import get_random_string
@@ -104,7 +105,7 @@ class Command(BaseCommand):
                 },
             )
             if created:
-                password = get_random_string(24)
+                password = os.environ.get("DEMO_PASSWORD") or get_random_string(24)
                 user.set_password(password)
                 user.save()
                 initial_passwords.append((username, password))

@@ -290,7 +290,7 @@ input:focus,select:focus,textarea:focus{
 /* =========================================================
    Console — split panels
    ========================================================= */
-.split{display:grid;grid-template-columns:minmax(0,2fr) minmax(300px,1fr);gap:16px;margin-bottom:17px;align-items:start}
+.split{display:grid;grid-template-columns:minmax(0,2fr) minmax(300px,1fr);gap:16px;margin-bottom:17px;align-items:stretch}
 .grid2{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(300px,.75fr);gap:16px}
 .settings-layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
 .settings-profile{grid-column:1/-1}
@@ -340,13 +340,6 @@ input:focus,select:focus,textarea:focus{
 .attention-arrow{color:var(--muted);flex:none}
 .attention-arrow svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
 
-/* Stock health */
-.health{display:flex;flex-direction:column;padding:0 18px 16px}
-.health-row{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
-.health-row:first-child{border-top:0}
-.health-label{color:var(--ink-2);font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.health-count{color:var(--muted);font-size:11.5px;font-variant-numeric:tabular-nums}
-.health-count b{color:var(--ink);font-weight:700}
 .bar{grid-column:1/-1;height:6px;background:var(--track);border-radius:var(--radius-pill);overflow:hidden}
 .bar span{display:block;height:100%;border-radius:var(--radius-pill);background:var(--accent)}
 .bar.warn span{background:var(--warn)}

@@ -7,6 +7,7 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Count, F, Q, Sum
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
 
 from assets.models import Asset, Category, Location
 from inventory.models import Inventory
@@ -38,7 +39,7 @@ def home(request):
 
 @login_required
 def dashboard(request):
-    """The operations console: headline numbers, alerts and stock health.
+    """The operations console: headline numbers, alerts and health gauges.
 
     Also carries the filtered inventory table shown at the bottom of the page.
     """
@@ -82,7 +83,7 @@ def dashboard(request):
             ],
         ).count() if can_view_procurement else 0,
         'recent_assets': Asset.objects.select_related('category', 'location').order_by('-id')[:6] if can_view_assets else [],
-        'categories': stock_health() if can_view_inventory else [],
+        'gauges': health_gauges(user),
     }
     context.update(attention_items(request))
     context.update(inventory_rows(request))
@@ -92,33 +93,128 @@ def dashboard(request):
     return render(request, 'dashboard/dashboard.html', context)
 
 
-def stock_health():
-    """How much of every category is above its reorder level.
+# A gauge at or above HEALTHY_AT is green, at or above WATCH_AT amber, below red.
+HEALTHY_AT = 80
+WATCH_AT = 50
+GAUGE_STATES = {
+    'ok': 'Healthy', 'warn': 'Watch', 'danger': 'Critical', 'idle': 'No data',
+}
 
-    The counts come from the database: `total` is the number of SKUs and
-    `low` the number of them at or below their own reorder level, so the
-    rest is healthy.
+
+def gauge(label, hint, good, total, detail, url):
+    """One dial: `good` out of `total` as a percentage, coloured by how healthy it is.
+
+    With nothing to measure (`total` is 0) the dial is grey and shows no number,
+    so an empty system never looks healthy or broken by accident.
     """
-    counts = (
-        Inventory.objects
-        .values('category_id')
-        .annotate(
+    pct = round(good / total * 100) if total else None
+    if pct is None:
+        tone = 'idle'
+    elif pct >= HEALTHY_AT:
+        tone = 'ok'
+    elif pct >= WATCH_AT:
+        tone = 'warn'
+    else:
+        tone = 'danger'
+    return {
+        'label': label,
+        'hint': hint,
+        'pct': pct,
+        # The dial is a 270 degree arc drawn on a path of length 400, so 100%
+        # is 300 units. Whole numbers keep the SVG free of locale decimals.
+        'arc': round(pct * 3) if pct is not None else 0,
+        'tone': tone,
+        'state': GAUGE_STATES[tone],
+        'detail': detail,
+        'url': url,
+    }
+
+
+def health_gauges(user):
+    """The "Operations health" dials, limited to what this role may see.
+
+    Every dial is a share of "things that are fine" out of "things measured",
+    all counted in the database:
+
+    * stock health        SKUs above their reorder level
+    * stock availability  SKUs that are not at zero
+    * asset availability  assets in service, not under maintenance or lost
+    * maintenance on time open work orders that are not past their scheduled date
+    * deliveries on time  open purchase orders not past their expected date
+    * invoice accuracy    processed invoices without a discrepancy
+    """
+    gauges = []
+
+    if in_role(user, INVENTORY_READ_ROLES):
+        stock = Inventory.objects.aggregate(
             total=Count('id'),
             low=Count('id', filter=Q(quantity_on_hand__lte=F('reorder_level'))),
+            out=Count('id', filter=Q(quantity_on_hand=0)),
         )
-    )
-    by_category = {row['category_id']: row for row in counts}
+        url = reverse('inventory')
+        gauges.append(gauge(
+            'Stock health', 'SKUs above reorder level',
+            stock['total'] - stock['low'], stock['total'],
+            f"{stock['low']} of {stock['total']} SKUs need reordering", url,
+        ))
+        gauges.append(gauge(
+            'Stock availability', 'SKUs with units on hand',
+            stock['total'] - stock['out'], stock['total'],
+            f"{stock['out']} out of stock", url,
+        ))
 
-    categories = []
-    for category in Category.objects.filter(pk__in=by_category):
-        row = by_category[category.pk]
-        category.total = row['total']
-        category.low = row['low']
-        category.healthy = row['total'] - row['low']
-        category.pct = round(category.healthy / category.total * 100) if category.total else 100
-        categories.append(category)
-    categories.sort(key=lambda category: (-category.total, category.name))
-    return categories
+    if in_role(user, ASSET_READ_ROLES):
+        fleet = Asset.objects.aggregate(
+            active=Count('id', filter=Q(status=Asset.Status.ACTIVE)),
+            maintenance=Count('id', filter=Q(status=Asset.Status.MAINTENANCE)),
+            unknown=Count('id', filter=Q(status=Asset.Status.UNKNOWN)),
+        )
+        in_scope = fleet['active'] + fleet['maintenance'] + fleet['unknown']
+        gauges.append(gauge(
+            'Asset availability', 'Assets in service',
+            fleet['active'], in_scope,
+            f"{fleet['maintenance']} in maintenance · {fleet['unknown']} unlocated",
+            reverse('assets'),
+        ))
+
+    if in_role(user, MAINTENANCE_READ_ROLES):
+        open_orders = MaintenanceRequest.objects.filter(status__in=[
+            MaintenanceRequest.Status.OPEN,
+            MaintenanceRequest.Status.IN_PROGRESS,
+            MaintenanceRequest.Status.ON_HOLD,
+        ])
+        total = open_orders.count()
+        overdue = open_orders.filter(scheduled_date__lt=timezone.now()).count()
+        gauges.append(gauge(
+            'Maintenance on time', 'Open work orders not overdue',
+            total - overdue, total,
+            f'{overdue} overdue of {total} open', reverse('maintenance'),
+        ))
+
+    if in_role(user, PROCUREMENT_READ_ROLES):
+        in_transit = PurchaseOrder.objects.filter(status__in=[
+            PurchaseOrder.Status.SENT,
+            PurchaseOrder.Status.PARTIALLY_DELIVERED,
+        ])
+        total = in_transit.count()
+        late = in_transit.filter(expected_delivery__lt=timezone.localdate()).count()
+        gauges.append(gauge(
+            'Deliveries on time', 'Open orders within expected date',
+            total - late, total,
+            f'{late} late of {total} in transit', reverse('procurement'),
+        ))
+
+    if in_role(user, INVOICE_ALERT_ROLES):
+        processed = Invoice.objects.exclude(status=Invoice.Status.PENDING)
+        total = processed.count()
+        bad = processed.filter(status=Invoice.Status.DISCREPANCY).count()
+        gauges.append(gauge(
+            'Invoice accuracy', 'Invoices without a discrepancy',
+            total - bad, total,
+            f'{bad} with a discrepancy of {total} checked', reverse('invoices'),
+        ))
+
+    return gauges
 
 
 def attention_items(request):

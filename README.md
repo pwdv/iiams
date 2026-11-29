@@ -24,6 +24,8 @@ for local development and tests.
   signed-in user's role.
 - Optionally run a business activity simulator and an MQTT-based sensor
   pipeline.
+- Compare the existing sensor thresholds with an optional Isolation Forest
+  anomaly result based on historical MQTT readings.
 
 ## Technology
 
@@ -31,6 +33,7 @@ for local development and tests.
 - Django 5.x and Django REST Framework
 - PostgreSQL 16 in Docker Compose; SQLite is also supported
 - Mosquitto and Paho MQTT for the optional IoT pipeline
+- Scikit-learn and Joblib for the optional Isolation Forest model
 - Gunicorn and WhiteNoise for the container's non-debug web server and static
   files
 - OpenPyXL and ReportLab for spreadsheet and PDF exports
@@ -167,6 +170,42 @@ same invoice. Rejected invoices require a reason.
 The matching rules are in `procurement/matching.py`; browser pages are in
 `dashboard/views/matching.py`.
 
+## Sensor anomaly detection
+
+The MQTT ingestion service keeps the existing rules (temperature above 80°C
+or vibration above 7.5 mm/s) and stores their result in `is_anomaly`. A
+separately trained Isolation Forest evaluates the same temperature and
+vibration features; its result is stored in `ai_is_anomaly` and shown beside
+the threshold result in the IoT Simulation page and sensor API. AI results are
+left blank when the model is not available. Only the existing threshold rule
+can open a maintenance request; an AI flag is informational.
+
+The model is unsupervised and learns patterns from historical MQTT readings
+that were not marked anomalous by the existing thresholds. This treats those
+readings as mostly normal. The default contamination of 0.03 assumes that
+about 3% of training samples may still be outliers; adjust
+`AI_ANOMALY_CONTAMINATION` only after reviewing the training data. The model
+uses temperature and vibration directly; scaling is not needed for this
+tree-based algorithm. The supplied database has no sensor readings, and the
+IoT simulator generates synthetic readings, so collect and review sufficient
+representative readings before training. The minimum of 50 readings is a
+guardrail, not a guarantee that a model is useful.
+
+After installing `requirements.txt`, applying migrations, and collecting
+reviewed MQTT readings, train the model from the project directory:
+
+```bash
+python manage.py train_anomaly_model
+```
+
+The model is stored at `var/models/sensor_isolation_forest.joblib` by default.
+Set `AI_ANOMALY_MODEL_PATH` to use another location, and keep that file in
+persistent storage. In Docker Compose it is stored in the `iiams_models`
+volume. Retrain by running the same command after collecting more suitable
+historical readings. New MQTT readings are evaluated by the running ingestion
+service; a missing, invalid, or unreadable model leaves `ai_is_anomaly` blank
+and does not interrupt ingestion.
+
 ## Roles and access
 
 The main page access follows these role assignments:
@@ -198,6 +237,9 @@ routes are mounted under:
 | `/api/maintenance/` | Work orders |
 | `/api/procurement/` | Suppliers and purchase orders |
 | `/api/simulation/` | Sensor readings |
+
+Sensor readings include both `is_anomaly` (the threshold result) and
+`ai_is_anomaly` (the Isolation Forest result, or `null` when not evaluated).
 
 ## Production configuration
 
@@ -231,6 +273,7 @@ selected. `start_iiams.sh` is the local development launcher; Docker's
 Run the complete Django test suite with SQLite:
 
 ```bash
+DB_ENGINE=sqlite python manage.py collectstatic --noinput
 DB_ENGINE=sqlite python manage.py test
 ```
 

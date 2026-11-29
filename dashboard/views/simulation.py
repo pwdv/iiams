@@ -121,6 +121,7 @@ def simulation_feed(request):
             'temperature': latest_reading.temperature,
             'vibration': latest_reading.vibration,
             'anomaly': latest_reading.is_anomaly,
+            'ai_anomaly': latest_reading.ai_is_anomaly,
             'time': timezone.localtime(latest_reading.timestamp).strftime('%H:%M:%S'),
         } if latest_reading else None),
         'inventory_flow': inventory_flow,
