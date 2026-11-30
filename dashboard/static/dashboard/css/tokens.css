@@ -1,52 +1,56 @@
 
 :root{
-  /* Surfaces */
-  --bg:#F7F8FA;
-  --panel:#FFFFFF;
-  --panel-2:#F9FAFB;
-  --line:#E6E8EC;
-  --line-strong:#D0D5DD;
+  color-scheme:dark;
 
-  /* Text */
-  --ink:#101828;
-  --ink-2:#344054;
-  --muted:#667085;
-  --faint:#98A2B3;
+  /* Surfaces (dark, charcoal) */
+  --bg:#181A1B;
+  --panel:#181A1B;
+  --panel-2:#212425;
+  --line:#363B3D;
+  --line-strong:#4A5154;
 
-  /* Accent (single) */
+  /* Text (warm off-white) */
+  --ink:#D6D3CD;
+  --ink-2:#BDB7AF;
+  --muted:#9E9589;
+  --faint:#7D766D;
+
+  /* Accent (single, emerald) */
   --accent:#059669;
-  --accent-dark:#047857;
-  --accent-pale:#ECFDF3;
+  --accent-dark:#047854;      /* button hover / border */
+  --accent-ink:#7AFBD6;       /* accent text & links on dark */
+  --accent-pale:#063A23;      /* tinted surface (active nav, icon tiles) */
 
   /* Status only */
-  --success:#12B76A;
-  --warn:#F79009;
-  --warn-pale:#FFFAEB;
-  --danger:#F04438;
-  --danger-pale:#FEF3F2;
-  --info:#2E90FA;
-  --info-pale:#EFF8FF;
+  --success:#4ADE9A;
+  --warn:#F59E0B;
+  --warn-pale:#2F2300;
+  --danger:#EF4438;
+  --danger-pale:#3A0F0C;
+  --info:#3B9BFF;
+  --info-pale:#0B2540;
 
-  /* Status text: the same palette one step darker, so small text on a pale
-     surface still reaches 4.5:1. */
-  --success-ink:#027A48;
-  --warn-ink:#B54708;
-  --danger-ink:#B42318;
-  --info-ink:#175CD3;
+  /* Status text: lighter steps so small text on a dark tinted surface
+     keeps good contrast. */
+  --success-ink:#62E7A8;
+  --warn-ink:#FBB040;
+  --danger-ink:#FF7A6E;
+  --info-ink:#6CB4FF;
 
   /* Shape */
   --radius:12px;
   --radius-sm:8px;
   --radius-pill:999px;
-  --shadow:0 1px 2px rgba(16,24,40,.05);
-  --shadow-md:0 4px 12px rgba(16,24,40,.08);
+  --shadow:0 1px 2px rgba(0,0,0,.30);
+  --shadow-md:0 4px 12px rgba(0,0,0,.45);
 
   /* Track behind a progress bar */
-  --track:#F2F4F7;
+  --track:#2C3032;
+  /* Track behind a gauge ring (light ring, as in the reference) */
+  --gauge-track:#E1DFDB;
 
-  /* Border of an interactive control (input, select, button). Darker than
-     --line-strong so the control boundary reaches the 3:1 UI contrast. */
-  --control-border:#8A8F98;
+  /* Border of an interactive control (input, select, button). */
+  --control-border:#6B7174;
 
   /* Aliases for legacy stylesheets */
   --paper:var(--bg);

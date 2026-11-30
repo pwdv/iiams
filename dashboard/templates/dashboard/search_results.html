@@ -9,7 +9,7 @@
 </div>
 
 {% if q and total == 0 %}
-<div class="panel"><div style="padding:26px;color:#7f8d88">No matches found for "{{ q }}".</div></div>
+<div class="panel"><div style="padding:26px;color:var(--muted)">No matches found for "{{ q }}".</div></div>
 {% endif %}
 
 {% if results.assets %}

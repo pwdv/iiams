@@ -26,7 +26,7 @@
 
 {% if wo.description %}
 <div class="panel"><div class="panelhead"><b>Description</b></div>
-  <div style="padding:14px 18px;color:#3c4a44">{{ wo.description }}</div>
+  <div style="padding:14px 18px;color:var(--ink-2)">{{ wo.description }}</div>
 </div>
 {% endif %}
 
@@ -67,7 +67,7 @@
     <button class="btn primary" type="submit">Add part</button>
   </form>
   {% if part_errors %}
-    <div style="padding:0 18px 16px;color:#b3413a">
+    <div style="padding:0 18px 16px;color:var(--danger-ink)">
       {% for e in part_errors %}<div>{{ e }}</div>{% endfor %}
     </div>
   {% endif %}
