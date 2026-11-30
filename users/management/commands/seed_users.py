@@ -108,21 +108,20 @@ class Command(BaseCommand):
                 },
             )
 
-            if created:
+
+            if created or configured_password:
                 password = configured_password or get_random_string(24)
                 user.set_password(password)
-                user.save()
-                if not configured_password:
-                    initial_passwords.append((username, password))
-                status = "created"
-
-            elif username == "admin" and configured_password:
-                user.set_password(configured_password)
                 user.save(update_fields=["password"])
-                status = "password reset"
+                
+                if created and not configured_password:
+                    initial_passwords.append((username, password))
+
+                status = "created" if created else "password reset"
 
             else:
                 status = "already exists; password preserved"
+
 
             self.stdout.write(
                 self.style.SUCCESS(f"{username}: {status}")
