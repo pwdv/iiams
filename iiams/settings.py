@@ -86,6 +86,9 @@ MQTT_HOST = env('MQTT_HOST', default='127.0.0.1')
 MQTT_PORT = env.int('MQTT_PORT', default=1883)
 MQTT_TOPIC_PREFIX = env('MQTT_TOPIC_PREFIX', default='iiams/sensors')
 
+MQTT_USERNAME = env('MQTT_USERNAME', default='')
+MQTT_PASSWORD = env('MQTT_PASSWORD', default='')
+MQTT_USE_TLS = env.bool('MQTT_USE_TLS', default=False)
 AI_ANOMALY_MODEL_PATH = env(
     'AI_ANOMALY_MODEL_PATH',
     default=str(BASE_DIR / 'var' / 'models' / 'sensor_isolation_forest.joblib'),
